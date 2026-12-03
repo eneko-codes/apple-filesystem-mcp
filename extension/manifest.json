@@ -1,0 +1,118 @@
+{
+  "manifest_version": "0.3",
+  "name": "apple-filesystem-mcp",
+  "display_name": "Files",
+  "version": "1.0.0",
+  "description": "Read, write and organise files, with separate read and write scopes",
+  "long_description": "A local MCP server written in Swift for the filesystem: directory listing, text reading, writing and editing, moving, copying, and Finder tags.\n\nRead and write scopes are configured separately and on purpose. Give Claude a broad read scope and a narrow write scope, and it can find anything you allow while being able to change almost nothing. Every path is resolved through symlinks and “..” before it is checked, so a scope cannot be walked out of.\n\nThe two folder lists below are the ONE deliberate exception to \"nothing to configure\" in this family of extensions: they are the security boundary itself, not a preference, so there is no sensible default to hardcode in their place. Leaving read scope blank would mean reading nothing; guessing one would mean guessing what may be exposed.\n\nNothing here deletes. filesystem_trash moves an item to the Trash, where you can put it back.\n\nEvery result is bounded. Folder listings, trees, search matches, tags and the configured folders come one page at a time, and a file's text one window of characters at a time; when a result does not hold everything, its first lines say how much there is and the exact arguments that return the rest (limit and offset, or character_offset and max_characters). A page size, an offset, a depth or a window outside its range is moved to the nearest allowed value, and the result says which one was used; an expected count of replacements outside its range is refused. A scan that takes more than 100 seconds returns what it has and says it is partial, and a call still running after 180 seconds is answered with an error; a write that slow may still finish.\n\nSearching by indexed content, PDF text extraction and OCR are separate extensions — apple-spotlight-mcp, apple-pdf-mcp and apple-vision-mcp — each with its own read-only folder scope. This one is FileManager only.\n\nNot affiliated with or endorsed by Apple Inc.",
+  "author": {
+    "name": "eneko-codes",
+    "url": "https://github.com/eneko-codes"
+  },
+  "homepage": "https://github.com/eneko-codes/apple-filesystem-mcp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/eneko-codes/apple-filesystem-mcp"
+  },
+  "license": "MIT",
+  "icon": "icon.png",
+  "keywords": [
+    "files",
+    "filesystem",
+    "macos"
+  ],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/apple-filesystem-mcp",
+    "mcp_config": {
+      "command": "${__dirname}/server/apple-filesystem-mcp",
+      "args": [
+        "--write-roots",
+        "${user_config.write_roots}",
+        "--read-roots",
+        "${user_config.read_roots}"
+      ],
+      "env": {}
+    }
+  },
+  "tools": [
+    {
+      "name": "filesystem_status",
+      "description": "Reports which folders this server may read and which it may change, one page at a time, and whether macOS actually lets it reach each one. Reads no file contents."
+    },
+    {
+      "name": "filesystem_list",
+      "description": "Lists the items directly inside one folder, one page at a time, folders first: kind, name, size, modification date and a content hash; limit and offset reach the rest. Does not go into subfolders."
+    },
+    {
+      "name": "filesystem_stat",
+      "description": "Reads the metadata of one file or folder: kind, type, size, content hash, dates, owner, permissions, symlink destination, Finder tags, and whether this process can actually read and write it."
+    },
+    {
+      "name": "filesystem_tree",
+      "description": "Walks one folder to a chosen depth and returns an indented tree, one page at a time, with sizes and no hashes; limit and offset reach the rest."
+    },
+    {
+      "name": "filesystem_read_text",
+      "description": "Reads a text file one window of characters at a time (character_offset and max_characters). A UTF-8 file of any size is read; another encoding is recognised by its byte-order mark or guessed, and the answer names it."
+    },
+    {
+      "name": "filesystem_grep",
+      "description": "Walks one folder and returns the lines of its text files that match a regular expression, one page at a time, with path and line number; limit and offset reach the rest."
+    },
+    {
+      "name": "filesystem_get_tags",
+      "description": "Lists the Finder tags of one file or folder, one page at a time, without opening the file."
+    },
+    {
+      "name": "filesystem_write",
+      "description": "Creates a UTF-8 text file, replaces one with overwrite=true, or appends to one. The destination must be inside a writable folder, a narrower list than the readable one."
+    },
+    {
+      "name": "filesystem_edit",
+      "description": "Replaces an exact string in one UTF-8 text file with another, and changes nothing unless the number of occurrences is the one expected."
+    },
+    {
+      "name": "filesystem_mkdir",
+      "description": "Creates one folder inside a writable folder, with the missing folders above it unless that is turned off. A folder already there is left as it is."
+    },
+    {
+      "name": "filesystem_move",
+      "description": "Moves or renames one file or folder. Both ends must be inside a writable folder, and something already at the destination is replaced only with overwrite=true."
+    },
+    {
+      "name": "filesystem_copy",
+      "description": "Copies one file or folder from a readable folder into a writable one, and replaces something already at the destination only with overwrite=true."
+    },
+    {
+      "name": "filesystem_set_tags",
+      "description": "Replaces all the Finder tags of one file or folder with the list given; [] removes every tag."
+    },
+    {
+      "name": "filesystem_trash",
+      "description": "Moves one file or folder to the Trash, where Finder's Put Back returns it, and reports where it landed. Requires confirm=true."
+    }
+  ],
+  "user_config": {
+    "read_roots": {
+      "type": "directory",
+      "title": "Folders Claude may read",
+      "multiple": true,
+      "required": true,
+      "description": "Claude can list and read anything inside these. Nothing outside them is reachable."
+    },
+    "write_roots": {
+      "type": "directory",
+      "title": "Folders Claude may write to",
+      "multiple": true,
+      "required": false,
+      "description": "Keep this much narrower than the read list, and inside it. Leave empty for a read-only server."
+    }
+  },
+  "compatibility": {
+    "claude_desktop": ">=0.10.0",
+    "platforms": [
+      "darwin"
+    ]
+  }
+}
