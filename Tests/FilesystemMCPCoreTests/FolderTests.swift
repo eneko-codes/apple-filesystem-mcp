@@ -87,7 +87,7 @@ struct FolderTests {
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: secret)
         let values = await space.call(ToolCatalog.getResourceValuesName, ["path": path(link), "keys": ["isSymbolicLink"]])
         #expect(!values.isError && (values.object["values"] as? [String: Any])?["isSymbolicLink"] as? Bool == true)
-        let moved = await space.call(ToolCatalog.moveItemName, ["at": path(link), "to": path(space.writable.appendingPathComponent("moved-link"))])
+        let moved = await space.call(ToolCatalog.renameItemName, ["at": path(link), "new_name": "moved-link"])
         #expect(!moved.isError, "\(moved.text)")
         let removed = await space.call(ToolCatalog.removeItemName, ["path": path(space.writable.appendingPathComponent("moved-link")), "confirm": true])
         #expect(!removed.isError)
@@ -254,9 +254,9 @@ struct NameTests {
         #expect(written.output.objects == [TouchedObject(name: "made.txt", identifier: file.path)])
 
         let moved = space.writable.appendingPathComponent("moved.txt")
-        let move = await space.call(ToolCatalog.moveItemName, ["at": path(file), "to": path(moved)])
+        let move = await space.call(ToolCatalog.renameItemName, ["at": path(file), "new_name": "moved.txt"])
         #expect(move.object["atName"] as? String == "made.txt" && move.object["toName"] as? String == "moved.txt")
-        #expect((move.object["summary"] as? String)?.contains("Moved 'made.txt'") == true)
+        #expect((move.object["summary"] as? String)?.contains("Renamed 'made.txt'") == true)
         #expect(move.output.objects.map(\.name) == ["made.txt", "moved.txt"])
 
         let removed = await space.call(ToolCatalog.removeItemName, ["path": path(moved), "confirm": true])

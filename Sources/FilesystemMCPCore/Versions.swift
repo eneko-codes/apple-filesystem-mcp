@@ -46,7 +46,7 @@ enum Versions {
         else {
             throw ToolError.badArgument(
                 name: "versionIdentifier",
-                reason: "no version of this item has that identifier, or this server restarted since it was listed. List the versions again")
+                reason: "no version of this item has that identifier, or this server restarted since it was listed. List the versions again with \(ToolCatalog.listVersionsName)")
         }
         return version
     }
@@ -95,7 +95,13 @@ enum Versions {
             }
         }
         if kinds.contains("nonlocal") {
-            rows += try await nonlocal(url).map { ("nonlocal", $0) }
+            do {
+                rows += try await nonlocal(url).map { ("nonlocal", $0) }
+            } catch {
+                throw ToolError.badArgument(
+                    name: "kinds",
+                    reason: "nonlocal asks the file provider for versions held only in the cloud, and it has none for this item. Leave nonlocal out")
+            }
         }
         return rows
     }
