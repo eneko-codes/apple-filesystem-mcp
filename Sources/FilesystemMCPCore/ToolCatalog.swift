@@ -3,8 +3,8 @@ import Foundation
 public enum ToolCatalog {
 
     public static let statusName = "filesystem_status"
-    public static let contentsOfDirectoryName = "filesystem_contents_of_directory"
-    public static let enumerateName = "filesystem_enumerate"
+    public static let contentsOfDirectoryName = "filesystem_list_directory"
+    public static let enumerateName = "filesystem_list_directory_tree"
     public static let getResourceValuesName = "filesystem_get_resource_values"
     public static let setResourceValuesName = "filesystem_set_resource_values"
     public static let getAttributesName = "filesystem_get_attributes"
@@ -20,10 +20,10 @@ public enum ToolCatalog {
     public static let trashItemName = "filesystem_trash_item"
     public static let removeItemName = "filesystem_remove_item"
     public static let createSymbolicLinkName = "filesystem_create_symbolic_link"
-    public static let linkItemName = "filesystem_link_item"
+    public static let linkItemName = "filesystem_create_hard_link"
     public static let createAliasName = "filesystem_create_alias"
     public static let resolveAliasName = "filesystem_resolve_alias"
-    public static let contentsEqualName = "filesystem_contents_equal"
+    public static let contentsEqualName = "filesystem_compare_files"
     public static let getRelationshipName = "filesystem_get_relationship"
     public static let listVolumesName = "filesystem_list_volumes"
     public static let unmountVolumeName = "filesystem_unmount_volume"

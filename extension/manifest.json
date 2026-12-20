@@ -35,11 +35,11 @@
       "description": "Reads the folders this server can reach and the path of its program file. It opens none of the folders and reads no file, so it shows no macOS permission dialog."
     },
     {
-      "name": "filesystem_contents_of_directory",
+      "name": "filesystem_list_directory",
       "description": "Lists the items directly inside one folder with FileManager.contentsOfDirectory(at:includingPropertiesForKeys:options:), and reads the chosen resource values of each."
     },
     {
-      "name": "filesystem_enumerate",
+      "name": "filesystem_list_directory_tree",
       "description": "Walks one folder and everything below it with FileManager.enumerator(at:includingPropertiesForKeys:options:errorHandler:), reading the chosen resource values of each item. Links are reported, never followed. The walk stops after 100000 items or 100 seconds."
     },
     {
@@ -103,7 +103,7 @@
       "description": "Creates a symbolic link with FileManager.createSymbolicLink(at:withDestinationURL:). The link stores the destination's canonical absolute path."
     },
     {
-      "name": "filesystem_link_item",
+      "name": "filesystem_create_hard_link",
       "description": "Creates a hard link with FileManager.linkItem(at:to:): a second name for the same file contents, so metadata changes show through either name. filesystem_write refuses append and offset on a file that has other names, and overwrite and edit replace one name only. A folder gets new folders holding hard links of its items."
     },
     {
@@ -115,7 +115,7 @@
       "description": "Resolves an alias file with URL(resolvingAliasFileAt:options:) without UI and without mounting a volume."
     },
     {
-      "name": "filesystem_contents_equal",
+      "name": "filesystem_compare_files",
       "description": "Compares two files or two folders with FileManager.contentsEqual(atPath:andPath:): for files their size and then their bytes, for folders their lists of items and the contents of each. A link is compared as a link, never followed."
     },
     {
