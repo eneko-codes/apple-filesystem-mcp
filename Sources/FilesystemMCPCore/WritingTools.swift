@@ -17,7 +17,7 @@ extension FilesystemTools {
         guard fields["name"] == nil else {
             throw ToolError.badArgument(
                 name: "values",
-                reason: "name is not set here: \(ToolCatalog.moveItemName) renames an item and checks the name it is given")
+                reason: "name is not set here: \(ToolCatalog.renameItemName) renames an item and checks the name it has now")
         }
         try requireSingleName(item, instead: "Copy the file with \(ToolCatalog.copyItemName) and change the copy.")
         if let quarantine = fields["quarantineProperties"], quarantine.isNull {
@@ -208,14 +208,46 @@ extension FilesystemTools {
         let ends = try transferEnds(arguments)
         try refuseFixedFolder(ends.from)
         try requireName(arguments, of: ends.from)
+        guard ends.to.name == ends.from.name else {
+            throw ToolError.badArgument(
+                name: "to",
+                reason: "it ends in '\(ToolStandard.echo(ends.to.name))' but the item is '\(ToolStandard.echo(ends.from.name))', and a move keeps the name. End `to` with the same name, or change the name with \(ToolCatalog.renameItemName). Nothing was changed")
+        }
         try FileErrors.attempt(ends.to.path, writing: true) { try fileManager.moveItem(at: ends.from.url, to: ends.to.url) }
         guard presentAt(ends.to.path) else { throw ToolError.storeFailure("the item was moved but is not at its new path") }
-        let sameFileOnDisk = ends.from.path.lowercased() == ends.to.path.lowercased()
-        let left = !sameFileOnDisk && presentAt(ends.from.path)
+        let left = presentAt(ends.from.path)
         return reply(
-            "Moved '\(ends.from.name)' from \(ends.from.path) to '\(ends.to.name)' at \(ends.to.path)."
+            "Moved '\(ends.from.name)' from \(ends.from.path) to \(ends.to.path)."
                 + (left ? " Something still exists at the old path." : ""),
             transferFields(ends.from, ends.to), objects: [ends.from.object, ends.to.object])
+    }
+
+    func renameItem(_ arguments: Arguments) throws -> Reply {
+        let from = try resolve(arguments, "at", lastLink: .keep)
+        try requireExisting(from)
+        try refuseFixedFolder(from)
+        try requireName(arguments, of: from)
+        let newName = try arguments.requiredRawString("new_name")
+        guard !newName.isEmpty, !newName.contains("/"), !newName.unicodeScalars.contains("\u{0}"),
+            newName != ".", newName != "..", newName.utf8.count <= ToolCatalog.longestNameBytes
+        else {
+            throw ToolError.badArgument(
+                name: "new_name",
+                reason: "it must be a file name of 1 to \(ToolCatalog.longestNameBytes) bytes without a slash. Nothing was changed")
+        }
+        guard newName != from.name else {
+            throw ToolError.badArgument(name: "new_name", reason: "'\(ToolStandard.echo(from.name))' already has that name. Nothing was changed")
+        }
+        let folder = (from.path as NSString).deletingLastPathComponent
+        let to = try resolve((folder as NSString).appendingPathComponent(newName), lastLink: .keep)
+        let onlyCaseDiffers = from.name.lowercased() == newName.lowercased()
+        if to.exists, !onlyCaseDiffers { throw ToolError.alreadyExists(path: to.path) }
+        try FileErrors.attempt(to.path, writing: true) { try fileManager.moveItem(at: from.url, to: to.url) }
+        guard presentAt(to.path) else { throw ToolError.storeFailure("the item was renamed but is not at its new path") }
+        let left = !onlyCaseDiffers && presentAt(from.path)
+        return reply(
+            "Renamed '\(from.name)' to '\(to.name)' in \(folder)." + (left ? " Something still exists at the old path." : ""),
+            transferFields(from, to), objects: [from.object, to.object])
     }
 
     func replaceItem(_ arguments: Arguments) throws -> Reply {
@@ -249,6 +281,11 @@ extension FilesystemTools {
             backupPath = candidate
         }
         let names = try arguments.choices("options", allowed: ToolCatalog.replacementOptions)
+        if names.contains("withoutDeletingBackupItem"), backupName == nil {
+            throw ToolError.badArgument(
+                name: "options",
+                reason: "withoutDeletingBackupItem keeps the backup, and there is none: give backupItemName too. Nothing was changed")
+        }
         var options: FileManager.ItemReplacementOptions = []
         if names.contains("usingNewMetadataOnly") { options.insert(.usingNewMetadataOnly) }
         if names.contains("withoutDeletingBackupItem") { options.insert(.withoutDeletingBackupItem) }

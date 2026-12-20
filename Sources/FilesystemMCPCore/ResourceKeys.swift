@@ -127,7 +127,7 @@ extension ResourceKeys {
         uniqueKeysWithValues: readable.map { ($0.name, $0.key) })
 
     static let writableNames: [String] = [
-        "name", "isPackage", "isUserImmutable", "isHidden", "hasHiddenExtension", "creationDate",
+        "isPackage", "isUserImmutable", "isHidden", "hasHiddenExtension", "creationDate",
         "contentAccessDate", "contentModificationDate", "labelNumber", "isExcludedFromBackup",
         "tagNames", "quarantineProperties", "ubiquitousItemIsExcludedFromSync",
     ]
@@ -169,11 +169,6 @@ extension ResourceKeys {
                 return date
             }
             switch name {
-            case "name":
-                guard let text = field.stringValue, !text.isEmpty, !text.contains("/"),
-                    !text.unicodeScalars.contains("\u{0}"), text != ".", text != ".."
-                else { throw wrongType(name, "a file name without a slash") }
-                values.name = text
             case "isPackage": values.isPackage = try flag()
             case "isUserImmutable": values.isUserImmutable = try flag()
             case "isHidden": values.isHidden = try flag()

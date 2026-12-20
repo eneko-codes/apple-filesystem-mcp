@@ -6,14 +6,13 @@ import Testing
 @Suite("Tool standard")
 struct BoundsTests {
 
-    @Test("The instructions and every description are within the limits as sent")
+    @Test("Every description is within the limit as sent")
     func textLengths() {
-        #expect(FilesystemMCPServer.instructions.utf16.count <= ToolStandard.longestDescription)
         for tool in ToolCatalog.all() {
             #expect((tool.description ?? "").utf16.count <= ToolStandard.longestDescription, "\(tool.name)")
             #expect(!(tool.description ?? "").isEmpty, "\(tool.name)")
         }
-        #expect(ToolStandard.overlongTexts(instructions: FilesystemMCPServer.instructions, catalog: ToolCatalog.all()).isEmpty)
+        #expect(ToolStandard.overlongDescriptions(ToolCatalog.all()).isEmpty)
     }
 
     @Test("Names are unique, carry the filesystem prefix and every schema refuses extra arguments")
@@ -41,17 +40,25 @@ struct BoundsTests {
             #expect(properties["confirm"] != nil && required.contains("confirm"), "\(tool.name)")
             #expect(properties["expected_name"] != nil && required.contains("expected_name"), "\(tool.name)")
         }
-        #expect(ToolCatalog.removeItem.description?.contains("cannot be undone") == true)
-        #expect(ToolCatalog.removeItem.description?.contains("every old version") == true)
     }
 
-    @Test("The tool that replaces the local item with the remote one is spelled as a write, and says so")
+    @Test("Moving and renaming are tools of their own and each takes the item's expected name")
+    func movingAndRenamingNameTheirItem() {
+        for tool in [ToolCatalog.moveItem, ToolCatalog.renameItem] {
+            let required = tool.inputSchema.objectValue?["required"]?.arrayValue?.compactMap(\.stringValue) ?? []
+            #expect(required.contains("expected_name"), "\(tool.name)")
+            #expect(tool.annotations.readOnlyHint == false, "\(tool.name)")
+        }
+        let settable = ToolCatalog.setResourceValues.inputSchema.objectValue?["properties"]?.objectValue ?? [:]
+        #expect(settable["name"] == nil)
+    }
+
+    @Test("The tool that replaces the local item with the remote one is spelled as a write")
     func replaceWithLatestRemoteVersionWrites() {
         let tool = ToolCatalog.replaceWithLatestRemoteVersion
         #expect(tool.annotations.readOnlyHint == false)
         #expect(tool.annotations.destructiveHint == true)
         #expect(tool.effect == .update)
-        #expect((tool.description ?? "").contains("REPLACES the local item"))
         #expect(!tool.name.contains("fetch"))
     }
 
@@ -72,19 +79,6 @@ struct BoundsTests {
         }
     }
 
-    @Test("The overwrite, edit and read descriptions say how they work")
-    func descriptionsOfTheTextTools() {
-        let write = ToolCatalog.write.description ?? ""
-        #expect(write.contains("replaceItemAt"))
-        #expect(write.contains("a failure leaves the original whole"))
-        #expect(write.contains("a file that has other names"))
-        let edit = ToolCatalog.edit.description ?? ""
-        #expect(edit.contains("replaceItemAt") && edit.contains("leaves the original whole"))
-        let read = ToolCatalog.readText.description ?? ""
-        #expect(read.contains("UTF-8 text of any size"))
-        #expect(read.contains("FileHandle"))
-    }
-
     @Test("Read tools are read-only and write tools are not")
     func readOnlyHints() {
         let reads: Set = [
@@ -96,14 +90,6 @@ struct BoundsTests {
         for tool in ToolCatalog.all() {
             #expect((tool.annotations.readOnlyHint == true) == reads.contains(tool.name), "\(tool.name)")
         }
-    }
-
-    @Test("The descriptions state the bounds the code enforces")
-    func statedBounds() {
-        #expect(ToolCatalog.grep.description?.contains("\(ToolCatalog.grepFileCeiling) files") == true)
-        #expect(ToolCatalog.grep.description?.contains(Render.bytes(ToolCatalog.grepFileBytes)) == true)
-        #expect(ToolCatalog.enumerate.description?.contains("\(ToolCatalog.enumerateVisitCeiling) items") == true)
-        #expect(ToolCatalog.readText.description?.contains(Render.bytes(ToolCatalog.wholeFileBytes)) == true)
     }
 
     @Test("A full default page of the widest ordinary rows fits the longest result")

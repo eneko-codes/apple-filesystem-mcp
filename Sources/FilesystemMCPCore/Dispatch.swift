@@ -101,6 +101,7 @@ public struct FilesystemTools: ToolHandler {
         case ToolCatalog.createDirectoryName: return try createDirectory(arguments)
         case ToolCatalog.copyItemName: return try copyItem(arguments)
         case ToolCatalog.moveItemName: return try moveItem(arguments)
+        case ToolCatalog.renameItemName: return try renameItem(arguments)
         case ToolCatalog.replaceItemName: return try replaceItem(arguments)
         case ToolCatalog.trashItemName: return try trashItem(arguments)
         case ToolCatalog.removeItemName: return try removeItem(arguments)

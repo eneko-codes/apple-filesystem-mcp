@@ -251,7 +251,7 @@ struct CoverageTests {
         _ = try space.file("leaf.txt", in: folder, "leaf")
         let inside = await space.call(ToolCatalog.moveItemName, ["at": path(folder), "to": path(folder.appendingPathComponent("deeper"))])
         #expect(inside.isError && inside.text.contains("inside"))
-        let moved = space.writable.appendingPathComponent("moved")
+        let moved = try space.directory("dest").appendingPathComponent("tree")
         let done = await space.call(ToolCatalog.moveItemName, ["at": path(folder), "to": path(moved)])
         #expect(!done.isError && !space.exists(folder))
         #expect(try String(contentsOf: moved.appendingPathComponent("leaf.txt"), encoding: .utf8) == "leaf")

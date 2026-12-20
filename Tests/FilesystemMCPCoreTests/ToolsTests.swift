@@ -316,19 +316,45 @@ struct WritingTests {
         #expect(inside.isError && inside.text.contains("inside"))
     }
 
-    @Test("move_item renames and never replaces; the folders this server works in are not moved")
+    @Test("move_item keeps the name and never replaces; rename_item renames in place and checks the name; the folders this server works in are not moved")
     func moveItem() async throws {
         let space = try Workspace()
         let source = try space.file("a.txt", "data")
         let other = try space.file("b.txt")
-        let target = space.writable.appendingPathComponent("c.txt")
+        let folder = try space.directory("sub")
+        let target = folder.appendingPathComponent("a.txt")
         let refused = await space.call(ToolCatalog.moveItemName, ["at": path(source), "to": path(other)])
         #expect(refused.isError)
+        let renaming = await space.call(ToolCatalog.moveItemName, ["at": path(source), "to": path(folder.appendingPathComponent("c.txt"))])
+        #expect(renaming.isError && renaming.text.contains(ToolCatalog.renameItemName) && space.exists(source))
+        let wrongName = await space.call(ToolCatalog.moveItemName, ["at": path(source), "to": path(target), "expected_name": "other.txt"], naming: false)
+        #expect(wrongName.isError && wrongName.text.contains("other.txt") && space.exists(source) && !space.exists(target))
         let moved = await space.call(ToolCatalog.moveItemName, ["at": path(source), "to": path(target)])
         #expect(!moved.isError && !space.exists(source) && space.exists(target))
+        let renamed = await space.call(ToolCatalog.renameItemName, ["at": path(target), "new_name": "d.txt"])
+        #expect(!renamed.isError && !space.exists(target) && space.exists(folder.appendingPathComponent("d.txt")))
+        let mismatch = await space.call(ToolCatalog.renameItemName, ["at": path(folder.appendingPathComponent("d.txt")), "new_name": "e.txt", "expected_name": "wrong.txt"], naming: false)
+        #expect(mismatch.isError && mismatch.text.contains("wrong.txt") && space.exists(folder.appendingPathComponent("d.txt")))
+        let taken = await space.call(ToolCatalog.renameItemName, ["at": path(folder.appendingPathComponent("d.txt")), "new_name": "../x"])
+        #expect(taken.isError && space.exists(folder.appendingPathComponent("d.txt")))
+        let upper = await space.call(ToolCatalog.renameItemName, ["at": path(folder.appendingPathComponent("d.txt")), "new_name": "D.txt"])
+        #expect(!upper.isError && space.entries(folder) == ["D.txt"])
         let root = await space.call(ToolCatalog.moveItemName, ["at": path(space.documents), "to": path(space.desktop.appendingPathComponent("moved"))])
         #expect(root.isError && root.text.contains("never removed, moved, renamed, replaced or trashed"))
         #expect(space.exists(space.documents))
+    }
+
+    @Test("replace_item refuses to keep a backup that was not asked for, and changes nothing")
+    func replaceItemKeepsNoBackupWithoutName() async throws {
+        let space = try Workspace()
+        let original = try space.file("a.txt", "old")
+        let replacement = try space.file("b.txt", "new")
+        let refused = await space.call(
+            ToolCatalog.replaceItemName,
+            ["at": path(original), "withItemAt": path(replacement), "options": ["withoutDeletingBackupItem"], "confirm": true])
+        #expect(refused.isError && refused.text.contains("backupItemName"))
+        let kept = try String(contentsOf: original, encoding: .utf8)
+        #expect(space.exists(replacement) && kept == "old")
     }
 
     @Test("replace_item swaps contents, keeps a backup, and needs confirm")
@@ -400,7 +426,7 @@ struct WritingTests {
         #expect((label.object["notApplied"] as? [String] == []) == (current == 6), "\(label.text)")
 
         let renamed = await space.call(ToolCatalog.setResourceValuesName, ["path": path(file), "values": ["name": "b.txt"]])
-        #expect(renamed.isError && renamed.text.contains(ToolCatalog.moveItemName))
+        #expect(renamed.isError && renamed.text.contains(ToolCatalog.renameItemName))
         #expect(space.exists(file) && !space.exists(space.writable.appendingPathComponent("b.txt")))
         let volume = await space.call(ToolCatalog.setResourceValuesName, ["path": path(file), "values": ["volumeName": "X"]])
         #expect(volume.isError && volume.text.contains("whole volume"))
@@ -472,7 +498,7 @@ struct LinkTests {
             let made = await space.call(ToolCatalog.createSymbolicLinkName, ["at": path(link), "withDestinationURL": path(target)])
             #expect(!made.isError)
         }
-        let moved = await space.call(ToolCatalog.moveItemName, ["at": path(first), "to": path(space.writable.appendingPathComponent("l3"))])
+        let moved = await space.call(ToolCatalog.renameItemName, ["at": path(first), "new_name": "l3"])
         #expect(!moved.isError, "\(moved.text)")
         let removed = await space.call(ToolCatalog.removeItemName, ["path": path(second), "confirm": true])
         #expect(!removed.isError && !space.exists(second))

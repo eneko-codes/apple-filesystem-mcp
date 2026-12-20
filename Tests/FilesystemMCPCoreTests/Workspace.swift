@@ -95,7 +95,7 @@ final class Workspace: @unchecked Sendable {
     }
 
     private static let naming: Set<String> = [
-        ToolCatalog.moveItemName, ToolCatalog.replaceItemName, ToolCatalog.trashItemName,
+        ToolCatalog.moveItemName, ToolCatalog.renameItemName, ToolCatalog.replaceItemName, ToolCatalog.trashItemName,
         ToolCatalog.removeItemName, ToolCatalog.unmountVolumeName, ToolCatalog.replaceVersionName,
         ToolCatalog.removeVersionName, ToolCatalog.replaceWithLatestRemoteVersionName,
         ToolCatalog.uploadLocalVersionName,
@@ -117,6 +117,16 @@ final class Workspace: @unchecked Sendable {
             if case .text(let part) = block { text += part }
         }
         return Call(text: text, isError: output.isError, output: output)
+    }
+
+    func directory(_ name: String) throws -> URL {
+        let url = writable.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    func entries(_ folder: URL) -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
     }
 
     func exists(_ url: URL) -> Bool {
