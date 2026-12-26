@@ -184,6 +184,18 @@ extension FilesystemTools {
         return (from, to)
     }
 
+    private func refuseAliasOfTheReplaced(_ replacement: ResolvedPath, at replaced: ResolvedPath) throws {
+        guard FinderAlias.isAlias(replacement.path),
+            case .readable(let target) = FinderAlias.original(ofAliasAt: replacement.path, isReadable: { _ in true })
+        else { return }
+        let real = URL(fileURLWithPath: target).resolvingSymlinksInPath().path + "/"
+        guard real.range(of: replaced.path + "/", options: [.caseInsensitive, .anchored]) == nil else {
+            throw ToolError.badArgument(
+                name: "withItemAt",
+                reason: "it is a Finder alias of the item at `at` or of something inside it, whose content would be lost. Nothing was changed")
+        }
+    }
+
     private func presentAt(_ path: String) -> Bool {
         (try? fileManager.attributesOfItem(atPath: path)) != nil
     }
@@ -263,6 +275,7 @@ extension FilesystemTools {
         guard original.path != replacement.path else {
             throw ToolError.badArgument(name: "withItemAt", reason: "it is the item being replaced")
         }
+        try refuseAliasOfTheReplaced(replacement, at: original)
         try requireName(arguments, of: original)
         let backupName = try arguments.optionalString("backupItemName")
         var backupPath: String?

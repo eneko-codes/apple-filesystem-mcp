@@ -57,7 +57,7 @@ Two tools are this server's own logic, because Foundation has no equivalent: `fi
 A Finder alias in the middle of a path is always followed, and the folder check applies to the real location. An alias at the end of a path is treated by what the tool does with it, and the result's first lines say what happened:
 
 - **Reading it or using it as a source** (read, grep and listing a folder, versions, relationship, `contentsOf`, the target of a new alias or link) follows it to the original.
-- **Acting on the item** (resource values and attributes, copy, move, rename, replace, trash, remove, hard link, compare, the iCloud tools) acts on the alias itself, never on its original. `filesystem_get_resource_values` and `filesystem_get_attributes` add `aliasOf` or `aliasProblem`.
+- **Acting on the item** (resource values and attributes, copy, move, rename, replace, trash, remove, hard link, compare, the iCloud tools) acts on the alias itself, never on its original. `filesystem_get_resource_values` and `filesystem_get_attributes` add `aliasOf` or `aliasProblem`. `filesystem_replace_item` refuses a `withItemAt` that is an alias of `at` or of something inside it, because that content would be lost.
 - **Writing into it** (write, edit, creating a folder at its path, unmounting, adding, restoring, resolving and removing versions) changes nothing and names the original to call with.
 
 An original that is gone, or that is not in a folder this server reaches, is never followed and never named. Listings give every alias `aliasOf` or `aliasProblem`, and `filesystem_grep` does not follow the aliases it finds in a folder: it says how many it did not search. Symbolic links are handled as before.

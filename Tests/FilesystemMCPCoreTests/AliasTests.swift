@@ -110,6 +110,20 @@ struct AliasDispatchTests {
         #expect(try text(alias) == "other")
     }
 
+    @Test("An item is never replaced by an alias of itself or of something inside it")
+    func replacingWithAnAliasOfItself() async throws {
+        let bytes = try Data(contentsOf: alias)
+        for (at, replacement) in [(original, alias), (originals, alias), (originals, folderAlias)] {
+            let result = await space.call(
+                ToolCatalog.replaceItemName,
+                ["at": path(at), "withItemAt": path(replacement), "expected_name": .string(at.lastPathComponent), "confirm": true])
+            #expect(result.isError && result.text.contains("content would be lost"), "\(result.text)")
+        }
+        #expect(try Data(contentsOf: alias) == bytes)
+        #expect(FinderAlias.isAlias(folderAlias.path))
+        try expectUntouched()
+    }
+
     @Test("Changing the original by its own path leaves the alias an alias")
     func originalIsNotTheAlias() async throws {
         let bytes = try Data(contentsOf: alias)
