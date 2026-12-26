@@ -56,4 +56,4 @@ The text the model reads is code: update the tool and argument descriptions and 
 
 ## Diagnostics
 
-stdout is the JSON-RPC stream: never `print`. `Diagnostics` writes to stderr only a fixed event, the tool name, the error's kind and a duration; do not log an argument, a result, an error's `localizedDescription` or a path there. Names and paths go to the call log, from `MCPHandler`.
+stdout is the JSON-RPC stream: never `print`. Logs go to stderr through `Diagnostics`; names and paths go to the call log, from `MCPHandler`.
