@@ -46,7 +46,7 @@ struct AliasDispatchTests {
     func readingFollows() async throws {
         let read = await space.call(ToolCatalog.readTextName, ["path": path(alias)])
         #expect(!read.isError && read.object["text"] as? String == "needle")
-        #expect(read.notices.contains(followedNotice) && read.notices.contains("the original was used"))
+        #expect(read.notices.contains(followedNotice) && read.notices.contains("the alias was followed."))
         let through = await space.call(ToolCatalog.readTextName, ["path": path(folderAlias.appendingPathComponent("note.txt"))])
         #expect(!through.isError && through.object["text"] as? String == "needle" && through.notices.contains("folder alias"))
         let listed = await space.call(ToolCatalog.contentsOfDirectoryName, ["path": path(folderAlias), "keys": ["name"]])
