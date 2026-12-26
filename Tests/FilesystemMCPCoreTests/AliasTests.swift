@@ -151,9 +151,7 @@ struct AliasDispatchTests {
                 let result = await space.call(name, arguments)
                 #expect(result.isError, "\(name): \(result.text)")
                 #expect(!result.text.contains("secret.txt") && !result.text.contains(space.outside.path), "\(name)")
-                if name != ToolCatalog.resolveAliasName || item == dangling {
-                    #expect(result.text.contains(sentence), "\(name): \(result.text)")
-                }
+                #expect(result.text.contains(sentence), "\(name): \(result.text)")
             }
         }
         let listed = await space.call(ToolCatalog.contentsOfDirectoryName, ["path": path(space.writable), "keys": ["name"]])

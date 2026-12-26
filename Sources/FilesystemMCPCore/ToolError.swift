@@ -6,7 +6,6 @@ public enum ToolError: Error, Equatable {
     case filePermissionRefused(path: String, writing: Bool)
     case nameMismatch(expected: String, present: String, path: String)
     case protectedFolder(path: String)
-    case aliasLeavesFolders(path: String)
     case aliasNotChanged(path: String, original: String)
     case finderAlias(FinderAlias.Problem)
     case missingArgument(String)
@@ -104,12 +103,6 @@ public enum ToolError: Error, Equatable {
             return """
                 \(Self.quoted(path)) is one of the folders this server works in (\(Folders.list(folders))), and those are never \
                 removed, moved, renamed, replaced or trashed. Nothing was changed.
-                """
-
-        case .aliasLeavesFolders(let path):
-            return """
-                The alias \(Self.quoted(path)) does not lead to an item inside the folders this server can reach \
-                (\(Folders.list(folders))). Where it leads is not shown.
                 """
 
         case .aliasNotChanged(let path, let original):

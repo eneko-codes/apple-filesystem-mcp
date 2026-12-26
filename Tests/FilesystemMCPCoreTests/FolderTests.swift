@@ -102,7 +102,7 @@ struct FolderTests {
         try URL.writeBookmarkData(
             try secret.bookmarkData(options: .suitableForBookmarkFile, includingResourceValuesForKeys: nil, relativeTo: nil), to: planted)
         let leading = await space.call(ToolCatalog.resolveAliasName, ["path": path(planted)])
-        #expect(leading.isError && leading.text.contains("does not lead to an item inside the folders"))
+        #expect(leading.isError && leading.text.contains("is a Finder alias whose original this server cannot read"))
         #expect(!leading.text.contains("secret.txt") && !leading.text.contains(space.outside.path))
         let toFolder = space.writable.appendingPathComponent("folder alias")
         try URL.writeBookmarkData(

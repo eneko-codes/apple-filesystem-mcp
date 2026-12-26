@@ -282,7 +282,7 @@ extension FilesystemTools {
         do {
             target = try resolve(resolved.path, alias: .leave)
         } catch ToolError.outsideFolders {
-            throw ToolError.aliasLeavesFolders(path: alias.path)
+            throw FinderAlias.Problem.originalNotReadable(alias: alias.path)
         }
         guard !FinderAlias.isAlias(alias.path) || isInReach(target.path) else {
             throw FinderAlias.Problem.originalNotReadable(alias: alias.path)
