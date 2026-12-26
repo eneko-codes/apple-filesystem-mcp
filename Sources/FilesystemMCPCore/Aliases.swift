@@ -21,8 +21,6 @@ final class AliasesActedOn: Sendable {
 }
 
 enum AliasNotice {
-    static var current: [String] { (FinderAlias.trail?.notices ?? []) + (AliasesActedOn.current?.notices ?? []) }
-
     static func actedOn(_ path: String) -> String {
         "'\(path)' is a Finder alias; the call acted on the alias itself, not on its original."
     }

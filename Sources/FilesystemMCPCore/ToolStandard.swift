@@ -12,6 +12,8 @@ public enum ToolStandard {
 
     public static let timeLimit = Duration.seconds(200)
 
+    @TaskLocal public static var noticesAddedLater: @Sendable () -> [String] = { [] }
+
     public static func clamp(
         _ asked: Int, to range: ClosedRange<Int>, argument: String, notices: inout [String]
     ) -> Int {
@@ -40,8 +42,7 @@ public enum ToolStandard {
     public static func fitting(_ size: Int, render: (Int) -> String) -> String {
         var size = size
         var text = render(size)
-        let room = longestResult - AliasNotice.current.reduce(0) { $0 + $1.utf16.count + 1 }
-        while text.utf16.count > room, size > 1 {
+        while withNotices(noticesAddedLater(), text).utf16.count > longestResult, size > 1 {
             size /= 2
             text = render(size)
         }

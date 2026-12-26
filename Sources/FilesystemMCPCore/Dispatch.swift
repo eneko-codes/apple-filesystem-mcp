@@ -53,13 +53,15 @@ public struct FilesystemTools: ToolHandler {
         let trail = FinderAlias.Trail()
         let actedOn = AliasesActedOn()
         let outcome = await FinderAlias.$trail.withValue(trail) {
-            await AliasesActedOn.$current.withValue(actedOn) {
-                await Deadline.run(within: timeout) {
-                    do {
-                        let reply = try await withTaskExecutorPreference(BlockingExecutor.shared) { try await run(parameters) }
-                        return Result<Reply, any Error>.success(reply)
-                    } catch {
-                        return .failure(error)
+            await ToolStandard.$noticesAddedLater.withValue({ trail.notices + actedOn.notices }) {
+                await AliasesActedOn.$current.withValue(actedOn) {
+                    await Deadline.run(within: timeout) {
+                        do {
+                            let reply = try await withTaskExecutorPreference(BlockingExecutor.shared) { try await run(parameters) }
+                            return Result<Reply, any Error>.success(reply)
+                        } catch {
+                            return .failure(error)
+                        }
                     }
                 }
             }
