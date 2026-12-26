@@ -7,6 +7,8 @@ public enum ToolError: Error, Equatable {
     case nameMismatch(expected: String, present: String, path: String)
     case protectedFolder(path: String)
     case aliasLeavesFolders(path: String)
+    case aliasNotChanged(path: String, original: String)
+    case finderAlias(FinderAlias.Problem)
     case missingArgument(String)
     case badArgument(name: String, reason: String)
     case unknownTool(String)
@@ -109,6 +111,14 @@ public enum ToolError: Error, Equatable {
                 The alias \(Self.quoted(path)) does not lead to an item inside the folders this server can reach \
                 (\(Folders.list(folders))). Where it leads is not shown.
                 """
+
+        case .aliasNotChanged(let path, let original):
+            return """
+                '\(path)' is a Finder alias of '\(original)'. Nothing was changed. To change the original, call again with its path.
+                """
+
+        case .finderAlias(let problem):
+            return problem.localizedDescription
 
         case .missingArgument(let name):
             return "Missing required argument '\(ToolStandard.echo(name))'."

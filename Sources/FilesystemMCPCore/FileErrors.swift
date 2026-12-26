@@ -29,6 +29,7 @@ enum FileErrors {
 
     static func map(_ error: Error, path: String, writing: Bool? = nil) -> ToolError {
         if let toolError = error as? ToolError { return toolError }
+        if let problem = error as? FinderAlias.Problem { return .finderAlias(problem) }
         let nsError = error as NSError
         let isWriting = writing ?? Self.isWriting(error)
         switch posixCode(error) {

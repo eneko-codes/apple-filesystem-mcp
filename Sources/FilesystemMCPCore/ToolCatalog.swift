@@ -253,7 +253,7 @@ public enum ToolCatalog {
         getResourceValuesName, "Read resource values", on: "item", effect: .read,
         does: "Reads chosen resource values of an item: type, size, dates, tags, volume and iCloud state.",
         [
-            "path": path("Item to read. A final symbolic link is the item itself."),
+            "path": path("Item to read. A final symbolic link or Finder alias is the item itself."),
             "keys": stringArray(keysHelp),
         ], required: ["path", "keys"], readOnly)
 
@@ -270,7 +270,7 @@ public enum ToolCatalog {
     static let getAttributes = tool(
         getAttributesName, "Read file attributes", on: "item", effect: .read,
         does: "Reads the file attributes of an item and of the volume that holds it.",
-        ["path": path("Item to read. A final symbolic link is the item itself.")], required: ["path"], readOnly)
+        ["path": path("Item to read. A final symbolic link or Finder alias is the item itself.")], required: ["path"], readOnly)
 
     static let setAttributes = tool(
         setAttributesName, "Set file attributes", on: "item", effect: .update,

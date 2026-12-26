@@ -6,7 +6,8 @@ extension FilesystemTools {
         try requireConfirmation(
             arguments, { "Unmounting '\($0)'" },
             consequence: "Every program using the volume loses it, and an encrypted volume is locked.")
-        let mount = try PathResolver.canonicalise(try arguments.path("path"), lastLink: .follow)
+        let mount = try canonicalise(try arguments.path("path"), lastLink: .follow, alias: .refuse)
+        try apply(.refuse, to: mount)
         try requireExisting(mount)
         guard let facts = volumes.volume(mountedAt: mount.path) else {
             throw ToolError.unsupported(
@@ -32,7 +33,7 @@ extension FilesystemTools {
     }
 
     private func ubiquitousTarget(_ arguments: Arguments) throws -> ResolvedPath {
-        let item = try resolve(arguments, "path")
+        let item = try resolve(arguments, "path", alias: .actOn)
         try requireExisting(item)
         return item
     }
@@ -135,7 +136,7 @@ extension FilesystemTools {
     }
 
     func addVersion(_ arguments: Arguments) throws -> Reply {
-        let item = try resolve(arguments, "path")
+        let item = try resolve(arguments, "path", alias: .refuse)
         let contents = try resolve(arguments, "contentsOf")
         try requireExisting(item)
         try requireExisting(contents)
@@ -155,7 +156,7 @@ extension FilesystemTools {
         try requireConfirmation(
             arguments, { "Replacing '\($0)' with a version" },
             consequence: "The current contents are lost unless they are a version too.")
-        let item = try resolve(arguments, "path")
+        let item = try resolve(arguments, "path", alias: .refuse)
         try requireExisting(item)
         try requireName(arguments, of: item)
         try requireSingleName(item, instead: "Copy the file with \(ToolCatalog.copyItemName) and restore the copy.")
@@ -172,7 +173,7 @@ extension FilesystemTools {
     }
 
     func resolveVersion(_ arguments: Arguments) throws -> Reply {
-        let item = try resolve(arguments, "path")
+        let item = try resolve(arguments, "path", alias: .refuse)
         try requireExisting(item)
         let version = try Versions.version(at: item.url, handle: try arguments.requiredString("versionIdentifier"))
         guard version.isConflict else {
@@ -192,7 +193,7 @@ extension FilesystemTools {
         try requireConfirmation(
             arguments, { others ? "Removing every other version of '\($0)'" : "Removing a version of '\($0)'" },
             consequence: "The versions are deleted from the version store.")
-        let item = try resolve(arguments, "path")
+        let item = try resolve(arguments, "path", alias: .refuse)
         try requireExisting(item)
         try requireName(arguments, of: item)
         let identifier = try arguments.optionalString("versionIdentifier")

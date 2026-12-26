@@ -40,7 +40,8 @@ public enum ToolStandard {
     public static func fitting(_ size: Int, render: (Int) -> String) -> String {
         var size = size
         var text = render(size)
-        while text.utf16.count > longestResult, size > 1 {
+        let room = longestResult - AliasNotice.current.reduce(0) { $0 + $1.utf16.count + 1 }
+        while text.utf16.count > room, size > 1 {
             size /= 2
             text = render(size)
         }

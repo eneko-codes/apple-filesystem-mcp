@@ -3,7 +3,7 @@ import Foundation
 extension FilesystemTools {
 
     func setResourceValues(_ arguments: Arguments) throws -> Reply {
-        let item = try resolve(arguments, "path")
+        let item = try resolve(arguments, "path", alias: .actOn)
         try requireExisting(item)
         let fields = try arguments.object("values")
         guard !fields.isEmpty else {
@@ -46,7 +46,7 @@ extension FilesystemTools {
     }
 
     func setAttributes(_ arguments: Arguments) throws -> Reply {
-        let item = try resolve(arguments, "path")
+        let item = try resolve(arguments, "path", alias: .actOn)
         try requireExisting(item)
         let fields = try arguments.object("attributes")
         guard !fields.isEmpty else {
@@ -75,7 +75,7 @@ extension FilesystemTools {
     }
 
     func write(_ arguments: Arguments) throws -> Reply {
-        let file = try resolve(arguments, "path")
+        let file = try resolve(arguments, "path", alias: .refuse)
         let contents = try arguments.requiredRawString("contents")
         let overwrite = try arguments.bool("overwrite")
         let append = try arguments.bool("append")
@@ -119,7 +119,7 @@ extension FilesystemTools {
     }
 
     func edit(_ arguments: Arguments) throws -> Reply {
-        let file = try resolve(arguments, "path")
+        let file = try resolve(arguments, "path", alias: .refuse)
         try requireExisting(file)
         let find = try arguments.requiredRawString("find")
         guard !find.isEmpty else {
@@ -137,7 +137,7 @@ extension FilesystemTools {
     }
 
     func createDirectory(_ arguments: Arguments) throws -> Reply {
-        let folder = try resolve(arguments, "path")
+        let folder = try resolve(arguments, "path", alias: .refuse)
         let intermediates = try arguments.bool("withIntermediateDirectories", default: true)
         let permissions = try arguments.optionalInt("posixPermissions", in: ToolCatalog.posixPermissionsRange)
         var fields = folder.fields
@@ -172,7 +172,7 @@ extension FilesystemTools {
 
     private func transferEnds(_ arguments: Arguments) throws -> (from: ResolvedPath, to: ResolvedPath) {
         let from = try resolve(arguments, "at", lastLink: .keep)
-        let to = try resolve(arguments, "to", lastLink: .keep)
+        let to = try resolve(arguments, "to", lastLink: .keep, alias: .leave)
         try requireExisting(from)
         if to.exists { throw ToolError.alreadyExists(path: to.path) }
         guard to.parentExists else {
@@ -239,7 +239,7 @@ extension FilesystemTools {
             throw ToolError.badArgument(name: "new_name", reason: "'\(ToolStandard.echo(from.name))' already has that name. Nothing was changed")
         }
         let folder = (from.path as NSString).deletingLastPathComponent
-        let to = try resolve((folder as NSString).appendingPathComponent(newName), lastLink: .keep)
+        let to = try resolve((folder as NSString).appendingPathComponent(newName), lastLink: .keep, alias: .leave)
         let onlyCaseDiffers = from.name.lowercased() == newName.lowercased()
         if to.exists, !onlyCaseDiffers { throw ToolError.alreadyExists(path: to.path) }
         try FileErrors.attempt(to.path, writing: true) { try fileManager.moveItem(at: from.url, to: to.url) }
@@ -351,7 +351,7 @@ extension FilesystemTools {
     }
 
     func createSymbolicLink(_ arguments: Arguments) throws -> Reply {
-        let link = try resolve(arguments, "at", lastLink: .keep)
+        let link = try resolve(arguments, "at", lastLink: .keep, alias: .leave)
         let destination = try resolve(arguments, "withDestinationURL")
         try requireFree(link)
         try FileErrors.attempt(link.path, writing: true) {
@@ -378,7 +378,7 @@ extension FilesystemTools {
     }
 
     func createAlias(_ arguments: Arguments) throws -> Reply {
-        let alias = try resolve(arguments, "at", lastLink: .keep)
+        let alias = try resolve(arguments, "at", lastLink: .keep, alias: .leave)
         let target = try resolve(arguments, "to")
         try requireFree(alias)
         try requireExisting(target)
