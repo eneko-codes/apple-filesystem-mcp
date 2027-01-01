@@ -40,28 +40,14 @@ public enum ToolError: Error, Equatable {
 
     private static func quoted(_ path: String) -> String { "'\(ToolStandard.echo(path))'" }
 
-    private static func reach(_ folders: [ReachableFolder]) -> String {
-        "The App Sandbox, which macOS enforces, decides what this server can reach: it can \(Folders.summary(folders))."
-    }
-
-    static func macOSRefusal(path: String, writing: Bool, folders: [ReachableFolder]) -> String {
-        guard let folder = Folders.containing(path, in: folders) else {
-            return """
-                macOS refused access to \(quoted(path)) with EPERM: it is outside the folders this server can reach. \
-                \(reach(folders)) Copy the file into one of those folders and pass its new path.
-                """
-        }
-        guard folder.isProtectedByPrivacy else {
-            return """
-                macOS refused access to \(quoted(path)) with EPERM although it is inside \(folder.shortName), which the sandbox \
-                allows. The file or its folder may carry a system flag such as Locked in Finder's Get Info, or an access control \
-                entry that denies this server.
-                """
+    static func outsideFolders(requested: String, folders: ChosenFolders) -> String {
+        let written = (try? PathResolver.absolute(requested).path) ?? requested
+        guard folders.contains(written) else {
+            return folders.refusal(path: written, prefix: "filesystem") + " Nothing was changed."
         }
         return """
-            macOS refused access to \(quoted(path)) with EPERM although it is inside \(folder.shortName), which the sandbox \
-            allows. That is macOS's privacy permission, not the file's own permissions: open System Settings → Privacy & \
-            Security → Files & Folders → apple-filesystem-mcp and turn on \(folder.name). It takes effect at once.
+            \(quoted(requested)) is a link, or lies behind one, that leads outside the folders the person chose for this server. \
+            Where it leads is not shown. \(folders.summary) Nothing was changed.
             """
     }
 
@@ -75,19 +61,15 @@ public enum ToolError: Error, Equatable {
             """
     }
 
-    public var message: String { message(folders: Folders.reachable()) }
+    public var message: String { message(folders: .shared) }
 
-    public func message(folders: [ReachableFolder]) -> String {
+    public func message(folders: ChosenFolders) -> String {
         switch self {
         case .outsideFolders(let requested):
-            return """
-                \(Self.quoted(requested)) is not inside the folders this server can reach: \(Folders.list(folders)), read and write. \
-                A path is resolved through links and .. before it is checked, so a link that leads out of those folders is outside \
-                too. Nothing was changed.
-                """
+            return Self.outsideFolders(requested: requested, folders: folders)
 
-        case .macOSRefused(let path, let writing):
-            return Self.macOSRefusal(path: path, writing: writing, folders: folders)
+        case .macOSRefused(let path, _):
+            return folders.refusal(path: path, prefix: "filesystem")
 
         case .filePermissionRefused(let path, let writing):
             return Self.filePermissionRefusal(path: path, writing: writing)
@@ -100,14 +82,14 @@ public enum ToolError: Error, Equatable {
 
         case .protectedFolder(let path):
             return """
-                \(Self.quoted(path)) is one of the folders this server works in (\(Folders.list(folders))), and those are never \
-                removed, moved, renamed, replaced or trashed. Nothing was changed.
+                \(Self.quoted(path)) is a folder the person chose for this server, or holds one, and those are never removed, moved, \
+                renamed, replaced or trashed. Nothing was changed.
                 """
 
         case .aliasLeavesFolders(let path):
             return """
-                The alias \(Self.quoted(path)) does not lead to an item inside the folders this server can reach \
-                (\(Folders.list(folders))). Where it leads is not shown.
+                The alias \(Self.quoted(path)) does not lead to an item inside the folders the person chose for this server. \
+                Where it leads is not shown. \(folders.summary)
                 """
 
         case .missingArgument(let name):
@@ -214,7 +196,7 @@ public enum ToolError: Error, Equatable {
         case .hardLinked(let path, let names, let instead):
             return """
                 \(Self.quoted(path)) has \(names) names (hard links), so changing it in place would also change the other \
-                \(names - 1), which may lie outside the folders this server can reach. Nothing was changed. \(instead)
+                \(names - 1), which may lie outside the chosen folders. Nothing was changed. \(instead)
                 """
 
         case .undecodableText(let path):

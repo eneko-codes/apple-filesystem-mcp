@@ -3,9 +3,9 @@ import Foundation
 public enum FilesystemMCPServer {
 
     public static let name = "apple-filesystem-mcp"
-    public static let version = "2.0.1"
+    public static let version = "3.0.0"
 
-    public static func run(folders: [ReachableFolder] = Folders.reachable()) async {
+    public static func run(folders: ChosenFolders = .shared) async {
         Diagnostics.started(version: version)
         await serveStandardStreams(
             handler: handler(tools: FilesystemTools(folders: folders, volumes: SystemVolumes())))
@@ -16,6 +16,6 @@ public enum FilesystemMCPServer {
     ) -> MCPHandler {
         MCPHandler(
             name: name, version: version,
-            catalog: ToolCatalog.all(), tools: tools, log: log)
+            catalog: ToolCatalog.all(), tools: FolderChoosing(tools, server: name), log: log)
     }
 }

@@ -63,7 +63,7 @@ struct OverwriteTests {
         let folder = URL(fileURLWithPath: "/private/tmp").appendingPathComponent("TESTING: filesystem-mcp-group-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let folders = [ReachableFolder(name: "invented", path: folder.path, isProtectedByPrivacy: false)]
+        let folders = ChosenFolders(paths: [folder.resolvingSymlinksInPath().path], canWrite: true)
         let tools = FilesystemTools(folders: folders, volumes: FakeVolumes())
         let file = folder.appendingPathComponent("a.txt")
         try Data("old".utf8).write(to: file)

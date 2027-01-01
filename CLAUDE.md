@@ -4,7 +4,7 @@
 
 Do not modify, move or delete an existing file outside this repository. Tests and end-to-end runs create their own folders, work only inside them and remove them; they never unmount a real volume, and never evict, download, pause or resume an item of the owner's iCloud Drive. The one test that trashes an item sends a file it created to the Trash and removes it from there.
 
-Tests run against fakes: temporary folders that stand in for the four folders, and `FakeVolumes`, the only `VolumeControlling` a test passes (`FilesystemTools.init` takes it with no default; `VolumeTests` fails if another test file uses `SystemVolumes`). Data is invented for the test, never the owner's.
+Tests run against fakes: temporary folders that stand in for the chosen folders, and `FakeVolumes`, the only `VolumeControlling` a test passes (`FilesystemTools.init` takes it with no default; `VolumeTests` fails if another test file uses `SystemVolumes`). Data is invented for the test, never the owner's.
 
 Debugging against live data is the owner's call, never yours. Ask in chat as an explicit choice, saying exactly what you will run, which live data it touches and what it creates, changes or deletes. A yes covers that run only. Take the gentlest route: read without writing, then your own file, then a throwaway one, then a copy.
 
@@ -20,10 +20,10 @@ Own logic is two tools only, by the owner's approval: `filesystem_grep` and `fil
 
 ## Access
 
-- The folders are the four of `Folders.reachable()`: `~/Desktop`, `~/Documents`, `~/Code`, `~/Downloads`, read and write, fixed by `Resources/entitlements.plist` and enforced by macOS. There is no setting, argument or scope code for folders.
-- `FilesystemTools.resolve` is the one thin check: it canonicalises a path (`PathResolver`) and refuses one outside the four folders with `ToolError.outsideFolders`, which echoes the requested path and never the resolved one, so an error never discloses where a link leads. A tool that acts on a link itself resolves with `LastLink.keep`; one that follows it resolves with `.follow`. `filesystem_unmount_volume` takes a mount point and does not use the check, because a volume is mounted outside the four folders.
-- `FileErrors.map` turns EPERM into `macOSRefused` (the sandbox or a privacy permission) and EACCES into `filePermissionRefused` (the file's own mode); `ToolError.message(folders:)` names the four folders and, for Desktop, Documents and Downloads, the Files & Folders switch. The tests inject their own folders into `FilesystemTools`, and the packed server never reads them from a setting.
-- `refuseFixedFolder` keeps the four folders and any volume mount point from being removed, moved, replaced or trashed, because `removeItem` on a mount point would delete what is on the volume.
+- The folders are the person's choice: `ChosenFolders` opens the panel, keeps the bookmarks and reopens them, and no code or entitlement names one. `FilesystemTools` asks it on each call, because a folder can be chosen while the server runs.
+- `FilesystemTools.resolve` is the one check: it canonicalises a path (`PathResolver`) and refuses one outside the chosen folders with `ToolError.outsideFolders`, which echoes the requested path and never the resolved one, so an error never discloses where a link leads. A requested path that is itself inside a chosen folder left it through a link, so the error says that instead of asking the person to choose. A tool that acts on a link itself resolves with `LastLink.keep`; one that follows it resolves with `.follow`. `filesystem_unmount_volume` takes a mount point and does not use the check, because a volume is mounted outside the chosen folders.
+- `FileErrors.map` turns EPERM into `macOSRefused` and EACCES into `filePermissionRefused` (the file's own mode); `ToolError.message(folders:)` words both. The tests inject their own folders into `FilesystemTools`.
+- `refuseChosenFolder` keeps the chosen folders, any folder that holds one and any volume mount point from being removed, moved, replaced or trashed: the first two would take away what the person chose, and `removeItem` on a mount point would delete what is on the volume.
 - `HardLinks.require` refuses a regular file that has other names before `filesystem_write` append or offset, `filesystem_set_attributes`, `filesystem_set_resource_values` and `filesystem_replace_version` change it in place. Overwrite and edit replace one name only and leave the other names as they are.
 - `expected_name` is compared with the item's present file name by `FilesystemTools.requireName`, ignoring letter case and surrounding spaces. `filesystem_write` takes it only with `overwrite=true` or with `offset` on an existing file.
 

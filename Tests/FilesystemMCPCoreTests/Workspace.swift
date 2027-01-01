@@ -57,12 +57,11 @@ final class Workspace: @unchecked Sendable {
     let root: URL
     let desktop: URL
     let documents: URL
-    let code: URL
     let downloads: URL
     let readable: URL
     let writable: URL
     let outside: URL
-    let folders: [ReachableFolder]
+    let folders: ChosenFolders
     let volumes: FakeVolumes
     let tools: FilesystemTools
 
@@ -73,16 +72,15 @@ final class Workspace: @unchecked Sendable {
         root = base.resolvingSymlinksInPath()
         desktop = root.appendingPathComponent("Desktop")
         documents = root.appendingPathComponent("Documents")
-        code = root.appendingPathComponent("Code")
         downloads = root.appendingPathComponent("Downloads")
         readable = documents
         writable = documents.appendingPathComponent("work")
         outside = root.appendingPathComponent("outside")
         self.volumes = volumes
-        for folder in [desktop, documents, code, downloads, writable, outside] {
+        for folder in [desktop, documents, downloads, writable, outside] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
-        folders = Folders.reachable(home: root.path)
+        folders = ChosenFolders(paths: [desktop, documents, downloads].map(\.path), canWrite: true)
         tools = FilesystemTools(folders: folders, timeZone: TimeZone(identifier: "UTC")!, timeout: .seconds(45), volumes: volumes)
     }
 

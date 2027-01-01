@@ -8,14 +8,16 @@ private func path(_ url: URL) -> Value { .string(url.path) }
 @Suite("Every tool: bounds, notices, refusals and second pages")
 struct CoverageTests {
 
-    @Test("status names the four folders in order and probes none of them")
+    @Test("status names the chosen folders in order, or says that none is chosen")
     func status() async throws {
         let space = try Workspace()
         let result = await space.call(ToolCatalog.statusName)
-        let folders = try #require(result.object["folders"] as? [[String: Any]])
-        #expect(folders.compactMap { $0["name"] as? String } == ["Desktop", "Documents", "Code", "Downloads"])
-        #expect(folders.allSatisfy { $0["access"] as? String == "read and write" })
-        #expect(folders.compactMap { $0["path"] as? String } == space.folders.map(\.path))
+        let folders = try #require(result.object["folders"] as? String)
+        #expect(folders.contains("can read and write the folders the person chose: \(space.folders.paths.joined(separator: ", "))."))
+        #expect(folders.contains("filesystem_choose_folder"))
+        let none = await FilesystemTools(folders: ChosenFolders(paths: [], canWrite: true), volumes: FakeVolumes())
+            .handle(ToolCall(name: ToolCatalog.statusName))
+        #expect(none.text.contains("No folder is chosen yet"))
         #expect(result.output.objects.isEmpty)
         #expect(result.object["binaryPath"] is String)
         #expect(result.notices.isEmpty)
@@ -158,7 +160,7 @@ struct CoverageTests {
         let found = await space.call(ToolCatalog.grepName, ["path": path(below), "pattern": "needle"])
         #expect(found.rows.compactMap { $0["line"] as? String } == ["needle below"])
         let outside = await space.call(ToolCatalog.grepName, ["path": path(space.outside), "pattern": "needle"])
-        #expect(outside.isError && outside.text.contains("not inside the folders this server can reach"))
+        #expect(outside.isError && outside.text.contains("outside the folders the person chose"))
     }
 
     @Test("edit refuses an expected_count outside 1–1000 instead of moving it, an empty find, and what it cannot edit")
