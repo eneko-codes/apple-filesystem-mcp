@@ -3,7 +3,7 @@ import Foundation
 public enum FilesystemMCPServer {
 
     public static let name = "apple-filesystem-mcp"
-    public static let version = "3.0.0"
+    public static let version = "3.1.0"
 
     public static func run(folders: ChosenFolders = .shared) async {
         Diagnostics.started(version: version)

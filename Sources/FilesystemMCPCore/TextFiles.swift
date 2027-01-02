@@ -243,6 +243,7 @@ struct GrepPage {
     var hiddenSkipped = 0
     var packagesSkipped = 0
     var linksSkipped = 0
+    var aliasesSkipped = 0
     var stop = Stop.finished
 }
 
@@ -256,7 +257,7 @@ enum Grep {
         let counter = Counter()
         let keys: [URLResourceKey] = [
             .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .isHiddenKey, .isPackageKey,
-            .isDirectoryKey,
+            .isDirectoryKey, .isAliasFileKey,
         ]
         guard
             let enumerator = FileManager.default.enumerator(
@@ -281,6 +282,10 @@ enum Grep {
             }
             if values.isSymbolicLink == true {
                 page.linksSkipped += 1
+                continue
+            }
+            if values.isAliasFile == true {
+                page.aliasesSkipped += 1
                 continue
             }
             if values.isPackage == true {

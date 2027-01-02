@@ -119,7 +119,8 @@ extension FilesystemTools {
         let values = try FileErrors.attempt(item.path, writing: false) {
             try ResourceKeys.read(item.url, keys: keys, render: render)
         }
-        return reply(item.fields.merging(["values": .object(values)]) { current, _ in current }, objects: [item.object])
+        let fields = item.fields.merging(aliasFields(item.path)) { current, _ in current }
+        return reply(fields.merging(["values": .object(values)]) { current, _ in current }, objects: [item.object])
     }
 
     func getAttributes(_ arguments: Arguments) throws -> Reply {
@@ -131,7 +132,7 @@ extension FilesystemTools {
         let system = try FileErrors.attempt(item.path, writing: false) {
             try fileManager.attributesOfFileSystem(forPath: item.path)
         }
-        var fields = item.fields
+        var fields = item.fields.merging(aliasFields(item.path)) { current, _ in current }
         fields["attributesOfItem"] = .object(Attributes.render(attributes, render: render))
         fields["attributesOfFileSystem"] = .object(Attributes.render(system, render: render))
         if attributes[.type] as? FileAttributeType == .typeSymbolicLink {
@@ -213,6 +214,9 @@ extension FilesystemTools {
                 "\(passedOver) files were not searched: \(reasons.joined(separator: ", ")). Read a large text file with \(ToolCatalog.readTextName).")
         }
         let neverSearched = found.hiddenSkipped + found.packagesSkipped + found.linksSkipped
+        if found.aliasesSkipped > 0 {
+            notices.append(AliasNotice.notSearched(found.aliasesSkipped))
+        }
         if neverSearched > 0 {
             notices.append(
                 "\(found.hiddenSkipped) hidden items, \(found.packagesSkipped) packages and \(found.linksSkipped) symbolic links were not searched: this tool never searches them.")
@@ -263,16 +267,25 @@ extension FilesystemTools {
     }
 
     func resolveAlias(_ arguments: Arguments) throws -> Reply {
-        let alias = try resolve(arguments, "path")
+        let alias = try resolve(arguments, "path", alias: .leave)
         try requireExisting(alias)
-        let resolved = try FileErrors.attempt(alias.path, writing: false) {
-            try URL(resolvingAliasFileAt: alias.url, options: [.withoutUI, .withoutMounting])
+        let resolved: URL
+        do {
+            resolved = try URL(resolvingAliasFileAt: alias.url, options: [.withoutUI, .withoutMounting])
+        } catch {
+            if FinderAlias.isAlias(alias.path), FileErrors.isMissing(error) {
+                throw FinderAlias.Problem.originalNotFound(alias: alias.path)
+            }
+            throw FileErrors.map(error, path: alias.path, writing: false)
         }
         let target: ResolvedPath
         do {
-            target = try resolve(resolved.path)
+            target = try resolve(resolved.path, alias: .leave)
         } catch ToolError.outsideFolders {
-            throw ToolError.aliasLeavesFolders(path: alias.path)
+            throw FinderAlias.Problem.originalNotReadable(alias: alias.path)
+        }
+        guard !FinderAlias.isAlias(alias.path) || isInReach(target.path) else {
+            throw FinderAlias.Problem.originalNotReadable(alias: alias.path)
         }
         var fields = alias.fields
         fields["resolvesTo"] = .string(target.path)

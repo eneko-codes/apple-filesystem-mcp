@@ -50,35 +50,46 @@ public struct FilesystemTools: ToolHandler {
 
     public func handle(_ parameters: ToolCall) async -> ToolOutput {
         let started = ContinuousClock.now
-        let outcome = await Deadline.run(within: timeout) {
-            do {
-                let reply = try await withTaskExecutorPreference(BlockingExecutor.shared) { try await run(parameters) }
-                return Result<Reply, any Error>.success(reply)
-            } catch {
-                return .failure(error)
+        let trail = FinderAlias.Trail()
+        let actedOn = AliasesActedOn()
+        let outcome = await FinderAlias.$trail.withValue(trail) {
+            await ToolStandard.$noticesAddedLater.withValue({ trail.notices + actedOn.notices }) {
+                await AliasesActedOn.$current.withValue(actedOn) {
+                    await Deadline.run(within: timeout) {
+                        do {
+                            let reply = try await withTaskExecutorPreference(BlockingExecutor.shared) { try await run(parameters) }
+                            return Result<Reply, any Error>.success(reply)
+                        } catch {
+                            return .failure(error)
+                        }
+                    }
+                }
             }
         }
+        let notices = trail.notices + actedOn.notices
         switch outcome {
         case .success(let reply)?:
-            return ToolOutput(text: reply.text, objects: reply.objects, count: reply.count)
+            return ToolOutput(
+                text: AliasNotice.adding(notices, to: reply.text), objects: reply.objects, count: reply.count)
         case .failure(let error)?:
-            return failure(error, call: parameters, since: started)
+            return failure(error, call: parameters, since: started, notices: notices)
         case nil:
             let readOnly =
                 ToolCatalog.all().first { $0.name == parameters.name }?.annotations.readOnlyHint == true
             return failure(
                 ToolError.timedOut(readOnly: readOnly, seconds: Int(timeout.components.seconds)),
-                call: parameters, since: started)
+                call: parameters, since: started, notices: notices)
         }
     }
 
     private func failure(
-        _ error: any Error, call: ToolCall, since started: ContinuousClock.Instant
+        _ error: any Error, call: ToolCall, since started: ContinuousClock.Instant, notices: [String]
     ) -> ToolOutput {
         Diagnostics.toolFailed(call.name, error: error, since: started)
         let known = error as? ToolError ?? FileErrors.map(error, path: "")
         return ToolOutput(
-            failure: Diagnostics.kind(of: known), text: known.message(folders: folders),
+            failure: Diagnostics.kind(of: known),
+            text: ToolStandard.withNotices(notices, known.message(folders: folders)),
             objects: Self.namedObjects(call))
     }
 
@@ -147,17 +158,21 @@ public struct FilesystemTools: ToolHandler {
 
     var fileManager: FileManager { .default }
 
-    func resolve(_ arguments: Arguments, _ argument: String, lastLink: LastLink = .follow) throws -> ResolvedPath {
-        try resolve(try arguments.path(argument), lastLink: lastLink)
+    func resolve(
+        _ arguments: Arguments, _ argument: String, lastLink: LastLink = .follow, alias: AliasAtEnd? = nil
+    ) throws -> ResolvedPath {
+        try resolve(try arguments.path(argument), lastLink: lastLink, alias: alias)
     }
 
-    func resolve(_ raw: String, lastLink: LastLink = .follow) throws -> ResolvedPath {
+    func resolve(_ raw: String, lastLink: LastLink = .follow, alias: AliasAtEnd? = nil) throws -> ResolvedPath {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             throw ToolError.badArgument(name: "path", reason: "it is empty")
         }
-        let resolved = try PathResolver.canonicalise(trimmed, lastLink: lastLink)
+        let atEnd = alias ?? (lastLink == .keep ? .actOn : .follow)
+        let resolved = try canonicalise(trimmed, lastLink: lastLink, alias: atEnd)
         guard folders.contains(resolved.path) else { throw ToolError.outsideFolders(requested: trimmed) }
+        try apply(atEnd, to: resolved)
         return resolved
     }
 
@@ -248,6 +263,7 @@ public struct FilesystemTools: ToolHandler {
         var row = extra
         row["name"] = .string(url.lastPathComponent)
         row["path"] = .string(url.path)
+        row.merge(aliasFields(url.path)) { current, _ in current }
         do {
             row.merge(try ResourceKeys.read(url, keys: keys, render: render)) { current, _ in current }
         } catch {
