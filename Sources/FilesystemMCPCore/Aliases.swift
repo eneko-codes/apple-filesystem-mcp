@@ -41,7 +41,7 @@ extension FilesystemTools {
 
     func isInReach(_ path: String) -> Bool {
         let real = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
-        return Folders.containing(real, in: folders) != nil && FinderAlias.processCanRead(real)
+        return folders.contains(real) && FinderAlias.processCanRead(real)
     }
 
     func canonicalise(_ path: String, lastLink: LastLink, alias: AliasAtEnd) throws -> ResolvedPath {

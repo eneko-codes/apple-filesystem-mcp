@@ -263,7 +263,7 @@ struct WritingTests {
         let combined = await space.call(ToolCatalog.writeName, ["path": path(try space.file("a.txt")), "contents": "x", "offset": 0, "append": true])
         #expect(combined.isError)
         let outside = await space.call(ToolCatalog.writeName, ["path": path(space.outside.appendingPathComponent("a.txt")), "contents": "x"])
-        #expect(outside.isError && outside.text.contains("not inside the folders this server can reach"))
+        #expect(outside.isError && outside.text.contains("outside the folders the person chose"))
         #expect(!space.exists(space.outside.appendingPathComponent("a.txt")))
     }
 
@@ -491,7 +491,7 @@ struct LinkTests {
     @Test("A link to an item in another of the folders can be moved and removed, and what it points at stays")
     func linkToAnotherFolder() async throws {
         let space = try Workspace()
-        let target = try space.file("r.txt", in: space.code, "kept")
+        let target = try space.file("r.txt", in: space.desktop, "kept")
         let first = space.writable.appendingPathComponent("l1")
         let second = space.writable.appendingPathComponent("l2")
         for link in [first, second] {

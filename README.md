@@ -2,7 +2,7 @@
 
 A local MCP server, written in Swift, that exposes what Foundation offers for files to Claude: `FileManager`, URL resource values, links and aliases, volumes, `NSFileVersion` and the iCloud file methods. It ships as a Claude extension.
 
-No Finder, no Apple events, no network. It runs inside the macOS App Sandbox, and the sandbox fixes what it reaches: read and write in `~/Desktop`, `~/Documents`, `~/Code` and `~/Downloads`, and nothing else. There is no setting for folders.
+No Finder, no Apple events, no network. It runs inside the macOS App Sandbox, and reads and writes only in the folders you choose.
 
 Not affiliated with or endorsed by Apple Inc.
 
@@ -12,7 +12,8 @@ Tools and arguments carry Foundation's own names: URLResourceValues properties, 
 
 | Tool | What it does |
 |---|---|
-| `filesystem_status` | Reads the folders this server can reach and the path of its program file. It opens none of the folders and reads no file, so it shows no macOS permission dialog. |
+| `filesystem_status` | Shows the folders you chose and the path of its program file. |
+| `filesystem_choose_folder` | Opens the macOS folder panel (`NSOpenPanel`), where you choose the folders the server may use. |
 | `filesystem_list_directory` | Lists the items directly inside one folder with FileManager.contentsOfDirectory(at:includingPropertiesForKeys:options:), and reads the chosen resource values of each. |
 | `filesystem_list_directory_tree` | Walks one folder and everything below it with FileManager.enumerator(at:includingPropertiesForKeys:options:errorHandler:), reading the chosen resource values of each item. Links are reported, never followed. The walk stops after 100000 items or 100 seconds. |
 | `filesystem_get_resource_values` | Reads URL.resourceValues(forKeys:) of one item, which covers type, size, dates, tags, permissions, volume, iCloud and sharing properties. A symbolic link or Finder alias at the end of the path is the item itself, not what it points at; an alias also carries `aliasOf` or `aliasProblem`. |
@@ -36,7 +37,7 @@ Tools and arguments carry Foundation's own names: URLResourceValues properties, 
 | `filesystem_resolve_alias` | Resolves an alias file with URL(resolvingAliasFileAt:options:) without UI and without mounting a volume. |
 | `filesystem_compare_files` | Compares two files or two folders with FileManager.contentsEqual(atPath:andPath:): for files their size and then their bytes, for folders their lists of items and the contents of each. A link is compared as a link, never followed. |
 | `filesystem_get_relationship` | Asks FileManager.getRelationship(_:ofDirectoryAt:toItemAt:) how an item relates to a folder. |
-| `filesystem_list_volumes` | Lists FileManager.mountedVolumeURLs(includingResourceValuesForKeys:options:): every volume macOS reports as mounted, whether or not it holds a folder this server reaches. Reading a volume's files is a separate matter: only ~/Desktop, ~/Documents, ~/Code or ~/Downloads are reachable. |
+| `filesystem_list_volumes` | Lists FileManager.mountedVolumeURLs(includingResourceValuesForKeys:options:): every volume macOS reports as mounted, whether or not it holds a chosen folder. Reading a volume's files is a separate matter: only the chosen folders are reachable. |
 | `filesystem_unmount_volume` | Unmounts the volume mounted at a path with FileManager.unmountVolume(at:options:). An encrypted volume is locked again. Without withoutUI the system may show a dialog that delays the answer. Only an ejectable or removable volume is unmounted. |
 | `filesystem_start_downloading` | Starts downloading an iCloud Drive item that is stored only in the cloud, with FileManager.startDownloadingUbiquitousItem(at:). The call returns when the download is requested, not when it ends. |
 | `filesystem_evict` | Removes the local copy of an iCloud Drive item and keeps it in the cloud, with FileManager.evictUbiquitousItem(at:). The item stays listed and can be downloaded again. |
@@ -64,14 +65,16 @@ An original that is gone, or that is not in a folder this server reaches, is nev
 
 ## What it reaches
 
-- The four folders are fixed in `Resources/entitlements.plist` and enforced by macOS: `com.apple.security.files.downloads.read-write` for Downloads and home-relative read-write exceptions for `/Desktop/`, `/Documents/` and `/Code/`. No entitlement opens `/`.
-- macOS asks once, on first use, for Desktop, Documents and Downloads. Code is not protected by a privacy permission. A refusal names the folder and the switch under System Settings, Privacy & Security, Files & Folders.
-- An error tells EPERM, the sandbox or a privacy permission, from EACCES, the file's own permissions, and names the four folders when a path is outside them.
-- One thin check in the server resolves a path through `~`, `..` and links and refuses one that lands outside the four folders, with an error that names them and never says where a link leads. The sandbox is what enforces the folders; the check only gives the clear error.
-- The four folders themselves are never removed, moved, renamed, replaced or trashed, and neither is a volume's mount point.
+The server runs inside the macOS App Sandbox and no folder is written into its code or its entitlements. It reaches only the folders you choose, in the macOS folder panel that `filesystem_choose_folder` opens.
+
+- A chosen folder is open to the server with everything inside it, for reading and for writing. Choose the narrowest folder that holds what you need.
+- The choice is kept in the server's own sandbox container as a security-scoped bookmark and holds after a restart. To withdraw every choice, delete `chosen-folders.plist` from `~/Library/Containers/codes.eneko.apple-filesystem-mcp/Data/Library/Application Support` and restart Claude.
+- A call for a path outside the chosen folders changes nothing and says to call `filesystem_choose_folder`, which opens the panel at that place. An ordinary permission error (the file's own mode, EACCES) says so instead.
+- A path is resolved through `~`, `..` and links before it is checked. A link inside a chosen folder that leads outside is refused, and the error never says where it leads.
+- A chosen folder is never removed, moved, renamed, replaced or trashed, and neither is a folder that holds one or a volume's mount point.
 - An existing file is replaced only on purpose: `filesystem_write` needs `overwrite=true`, and copying and moving never replace one. Removing, trashing, moving, renaming, replacing, unmounting and removing versions take `expected_name`, the file's present name, and change nothing when it differs. Removing, trashing, replacing, unmounting and removing or restoring versions also need `confirm=true`.
-- A regular file that has other names (hard links) is not changed in place by `filesystem_write` append or offset, `filesystem_set_attributes`, `filesystem_set_resource_values` or `filesystem_replace_version`, because its other names may lie outside the four folders.
-- `filesystem_list_volumes` and `filesystem_unmount_volume` work on any mounted volume, because the sandbox lets the system unmount one that is ejectable or removable; the files of such a volume are not reachable. Volumes cannot be renamed from inside the sandbox, so there is no tool for it.
+- A regular file that has other names (hard links) is not changed in place by `filesystem_write` append or offset, `filesystem_set_attributes`, `filesystem_set_resource_values` or `filesystem_replace_version`, because its other names may lie outside the chosen folders.
+- `filesystem_list_volumes` and `filesystem_unmount_volume` work on any mounted volume, because the sandbox lets the system unmount one that is ejectable or removable; the files of such a volume are reachable only in a folder you choose on it. Volumes cannot be renamed from inside the sandbox, so there is no tool for it.
 
 ## Log
 
@@ -99,10 +102,10 @@ To keep permissions across rebuilds, sign with a certificate of your own: set `M
 
 ## Known limits
 
-- **Run against the real thing.** The tests run against folders they create and remove, and against a stand-in that records volume calls. The sandbox was proved with an ad hoc signed copy of this server whose four folders were stand-ins under `~/Library/Caches`, with invented files and invented disk images: reading, writing, copying, moving, replacing, removing, links, aliases, hard links, tags, permissions, versions, unmounting and the refusal of everything outside the folders ran. Not exercised: the real Desktop, Documents and Downloads (they ask for a permission), `files.downloads.read-write` itself, moving an item to the Trash through the server (Foundation's call itself ran inside the sandbox in a probe), and any iCloud Drive item.
-- **The iCloud tools** were run only on an ordinary file, where Foundation refuses them with the same errors inside and outside the sandbox. Whether they work on an item of iCloud Drive that lies in Desktop or Documents is not known.
+- **Run against the real thing.** The tests run against folders they create and remove, and against a stand-in that records volume calls. With the ad hoc signed and sandboxed server and no folder chosen, `filesystem_status`, `filesystem_list_volumes` and the refusal of a read and a write ran. Not exercised: reading, writing, moving an item to the Trash and the rest in a chosen folder through the signed server, and any iCloud Drive item.
+- **The iCloud tools** were run only on an ordinary file, where Foundation refuses them with the same errors inside and outside the sandbox. Whether they work on an item of iCloud Drive that lies in a chosen folder is not known.
 - **Version tools** add, list, restore, resolve and remove `NSFileVersion` records. An ordinary file usually has only its current version.
-- **Links planted beforehand.** A symbolic link inside the four folders that leads outside is refused whenever a tool would follow it, and one that is acted on itself (removed, moved, described) leaves what it points at alone. A hard link planted inside the folders to a file outside is readable, because it is the same file; it is not changed in place.
+- **Links planted beforehand.** A symbolic link inside the chosen folders that leads outside is refused whenever a tool would follow it, and one that is acted on itself (removed, moved, described) leaves what it points at alone. A hard link planted inside the folders to a file outside is readable, because it is the same file; it is not changed in place.
 - **No extended attributes, ACLs, Finder comments or iCloud publishing links.** Extended attributes belong to Darwin, not Foundation; ACLs need Core Foundation's `CFFileSecurity`; Foundation has no Finder comment setter; publishing needs the app's own ubiquity container. Finder tags are the `tagNames` resource value.
 - **`filesystem_grep` stops early by design**, at 5,000 files searched or 100 seconds, and passes over files larger than 4.0 MB, files that are not UTF-8 text, hidden items, the insides of packages, every symbolic link and every Finder alias. Its first lines say when it stopped and how many files it passed over. A search that stopped is not an empty one.
 - **`filesystem_list_directory_tree` stops after 100,000 items or 100 seconds** and says so. Each page is a new walk from the start, in the order the enumerator gives, so a folder that changes between two calls can move a row from one page to the next.
@@ -119,7 +122,7 @@ swift build
 swift test
 ```
 
-The tests read the repository's own files (the manifest, the README, `Info.plist`, `Package.swift` and the entitlements) and make their own temporary folders, which stand in for the four folders, and remove them; they never touch a real volume. See `CLAUDE.md` for the rule that applies to anything outside the repository.
+The tests read the repository's own files (the manifest, the README, `Info.plist`, `Package.swift` and the entitlements) and make their own temporary folders, which stand in for the chosen folders, and remove them; they never touch a real volume. See `CLAUDE.md` for the rule that applies to anything outside the repository.
 
 ## Licence
 

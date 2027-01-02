@@ -8,9 +8,7 @@ private func path(_ url: URL) -> Value { .string(url.path) }
 @Suite("The folders this server reaches")
 struct FolderTests {
 
-    private static let folderNames = "~/Desktop, ~/Documents, ~/Code and ~/Downloads"
-
-    @Test("A path outside the four folders is refused with an error that names them, and nothing is created there")
+    @Test("A path outside the chosen folders is refused with an error that names them, and nothing is created there")
     func outsideIsRefused() async throws {
         let space = try Workspace()
         let secret = try space.file("secret.txt", in: space.outside, "secret")
@@ -28,7 +26,7 @@ struct FolderTests {
         ]
         for (name, arguments) in calls {
             let result = await space.call(name, arguments)
-            #expect(result.isError && result.text.contains("not inside the folders this server can reach: \(Self.folderNames)"), "\(name): \(result.text.prefix(200))")
+            #expect(result.isError && result.text.contains("outside the folders the person chose") && result.text.contains(space.folders.paths.joined(separator: ", ")) && result.text.contains("filesystem_choose_folder"), "\(name): \(result.text.prefix(200))")
             #expect(result.text.utf16.count <= ToolStandard.longestError, "\(name)")
         }
         #expect(try String(contentsOf: secret, encoding: .utf8) == "secret")
@@ -42,7 +40,7 @@ struct FolderTests {
         let secret = try space.file("secret.txt", in: space.outside)
         let climbing = space.writable.path + "/../../outside/" + secret.lastPathComponent
         let result = await space.call(ToolCatalog.readTextName, ["path": .string(climbing)])
-        #expect(result.isError && result.text.contains("not inside the folders"))
+        #expect(result.isError && result.text.contains("outside the folders the person chose"))
     }
 
     @Test("A path in one folder reaches another folder through a link, and a link that leads out is refused without saying where it leads")
@@ -71,7 +69,8 @@ struct FolderTests {
         ]
         for (name, arguments) in following {
             let result = await space.call(name, arguments)
-            #expect(result.isError && result.text.contains("not inside the folders"), "\(name): \(result.text.prefix(200))")
+            #expect(result.isError && result.text.contains("leads outside the folders the person chose"), "\(name): \(result.text.prefix(200))")
+            #expect(!result.text.contains("filesystem_choose_folder"), "\(name) asks for a folder that is already chosen")
             #expect(!result.text.contains(space.outside.path), "\(name) names where the link leads")
             #expect(!result.text.contains("secret.txt"), "\(name) names where the link leads")
         }
@@ -115,7 +114,7 @@ struct FolderTests {
     func hardLinkedFilesAreNotChangedInPlace() async throws {
         let space = try Workspace()
         let inside = try space.file("a.txt", "shared")
-        let other = space.code.appendingPathComponent("other-name.txt")
+        let other = space.desktop.appendingPathComponent("other-name.txt")
         try FileManager.default.linkItem(at: inside, to: other)
         let before = try FileManager.default.attributesOfItem(atPath: inside.path)
         let calls: [(String, [String: Value])] = [
@@ -140,11 +139,11 @@ struct FolderTests {
         #expect(!folder.isError, "\(folder.text)")
     }
 
-    @Test("The four folders are never removed, moved, renamed, replaced or trashed", arguments: ["Desktop", "Documents", "Code", "Downloads"])
-    func fixedFolders(name: String) async throws {
+    @Test("The chosen folders are never removed, moved, renamed, replaced or trashed", arguments: ["Desktop", "Documents", "Downloads"])
+    func chosenFolders(name: String) async throws {
         let space = try Workspace()
         let folder = space.root.appendingPathComponent(name)
-        let elsewhere = (name == "Desktop" ? space.code : space.desktop).appendingPathComponent("renamed")
+        let elsewhere = (name == "Desktop" ? space.documents : space.desktop).appendingPathComponent("renamed")
         let other = try space.file("other.txt")
         let calls: [(String, [String: Value])] = [
             (ToolCatalog.removeItemName, ["path": path(folder), "confirm": true]),
@@ -160,15 +159,46 @@ struct FolderTests {
         #expect(space.exists(folder) && space.exists(other) && !space.exists(elsewhere))
     }
 
-    @Test("A folder inside one of the four is an ordinary folder")
+    @Test("A folder inside a chosen one is an ordinary folder")
     func subfolders() async throws {
         let space = try Workspace()
         let inner = space.documents.appendingPathComponent("inner")
         try FileManager.default.createDirectory(at: inner, withIntermediateDirectories: true)
-        let moved = await space.call(ToolCatalog.moveItemName, ["at": path(inner), "to": path(space.code.appendingPathComponent("inner"))])
+        let moved = await space.call(ToolCatalog.moveItemName, ["at": path(inner), "to": path(space.desktop.appendingPathComponent("inner"))])
         #expect(!moved.isError, "\(moved.text)")
-        let removed = await space.call(ToolCatalog.removeItemName, ["path": path(space.code.appendingPathComponent("inner")), "confirm": true])
+        let removed = await space.call(ToolCatalog.removeItemName, ["path": path(space.desktop.appendingPathComponent("inner")), "confirm": true])
         #expect(!removed.isError)
+    }
+}
+
+@Suite("A chosen folder inside another")
+struct NestedFolderTests {
+
+    @Test("A folder that holds a chosen one is never removed, moved or trashed, in any letter case, and its neighbour is ordinary")
+    func holdingAChosenFolder() async throws {
+        let space = try Workspace()
+        let parent = try space.directory("parent")
+        let inner = parent.appendingPathComponent("inner")
+        let neighbour = try space.directory("par")
+        try FileManager.default.createDirectory(at: inner, withIntermediateDirectories: true)
+        let tools = FilesystemTools(
+            folders: ChosenFolders(paths: [space.documents.path, inner.path], canWrite: true), volumes: FakeVolumes())
+        for given in [parent, space.writable.appendingPathComponent("PARENT"), inner] where space.exists(given) {
+            let name = Value.string(given.lastPathComponent)
+            let calls: [(String, [String: Value])] = [
+                (ToolCatalog.removeItemName, ["path": path(given), "expected_name": name, "confirm": true]),
+                (ToolCatalog.trashItemName, ["path": path(given), "expected_name": name, "confirm": true]),
+                (ToolCatalog.renameItemName, ["at": path(given), "expected_name": name, "new_name": "other"]),
+            ]
+            for (tool, arguments) in calls {
+                let result = await tools.handle(ToolCall(name: tool, arguments: arguments))
+                #expect(result.failure == "ToolError.protectedFolder", "\(tool) \(given.lastPathComponent): \(result.text)")
+            }
+        }
+        #expect(space.exists(inner))
+        let removed = await tools.handle(
+            ToolCall(name: ToolCatalog.removeItemName, arguments: ["path": path(neighbour), "expected_name": "par", "confirm": true]))
+        #expect(!removed.isError, "\(removed.text)")
     }
 }
 
@@ -290,20 +320,19 @@ struct RefusalTests {
             userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(code))])
     }
 
-    @Test("EPERM is the sandbox or a privacy permission, and EACCES is the file's own permissions")
+    @Test("EPERM is macOS, and EACCES is the file's own permissions")
     func kinds() {
-        let folders = Folders.reachable(home: "/Users/user")
-        let perm = FileErrors.map(error(posix: EPERM, cocoa: NSFileReadNoPermissionError), path: "/Users/user/Desktop/a.txt")
-        #expect(perm == .macOSRefused(path: "/Users/user/Desktop/a.txt", writing: false))
-        let access = FileErrors.map(error(posix: EACCES, cocoa: NSFileWriteNoPermissionError), path: "/Users/user/Code/a.txt")
-        #expect(access == .filePermissionRefused(path: "/Users/user/Code/a.txt", writing: true))
+        let folders = ChosenFolders(paths: ["/Users/user/Work"], canWrite: true)
+        let perm = FileErrors.map(error(posix: EPERM, cocoa: NSFileReadNoPermissionError), path: "/Users/user/Work/a.txt")
+        #expect(perm == .macOSRefused(path: "/Users/user/Work/a.txt", writing: false))
+        let access = FileErrors.map(error(posix: EACCES, cocoa: NSFileWriteNoPermissionError), path: "/Users/user/Work/a.txt")
+        #expect(access == .filePermissionRefused(path: "/Users/user/Work/a.txt", writing: true))
 
-        let desktop = perm.message(folders: folders)
-        #expect(desktop.contains("EPERM") && desktop.contains("Privacy & Security → Files & Folders → apple-filesystem-mcp and turn on Desktop"))
-        let code = FileErrors.map(error(posix: EPERM, cocoa: NSFileWriteNoPermissionError), path: "/Users/user/Code/a.txt").message(folders: folders)
-        #expect(code.contains("Locked in Finder") && !code.contains("Files & Folders →"))
+        let inside = perm.message(folders: folders)
+        #expect(inside.contains("macOS refused access") && inside.contains("Privacy & Security → Files & Folders"))
+        #expect(!inside.contains("filesystem_choose_folder"))
         let outside = FileErrors.map(error(posix: EPERM, cocoa: NSFileReadNoPermissionError), path: "/etc/hosts").message(folders: folders)
-        #expect(outside.contains("outside the folders this server can reach") && outside.contains("~/Desktop, ~/Documents, ~/Code and ~/Downloads"))
+        #expect(outside.contains("outside the folders the person chose") && outside.contains("/Users/user/Work"))
         let own = access.message(folders: folders)
         #expect(own.contains("EACCES") && own.contains("not a sandbox or privacy refusal"))
     }
@@ -314,13 +343,5 @@ struct RefusalTests {
         #expect(FileErrors.map(missing, path: "/x") == .notFound(path: "/x"))
         let strange = NSError(domain: NSCocoaErrorDomain, code: 9999)
         if case .storeFailure = FileErrors.map(strange, path: "/x") {} else { Issue.record("expected storeFailure") }
-    }
-
-    @Test("The status tool lists the folders without opening them, and the fixed list is read, write, in this order")
-    func reachableFolders() {
-        let folders = Folders.reachable(home: "/Users/user")
-        #expect(folders.map(\.name) == ["Desktop", "Documents", "Code", "Downloads"])
-        #expect(folders.map(\.isProtectedByPrivacy) == [true, true, false, true])
-        #expect(Folders.summary(folders) == "read and write in ~/Desktop, ~/Documents, ~/Code and ~/Downloads")
     }
 }

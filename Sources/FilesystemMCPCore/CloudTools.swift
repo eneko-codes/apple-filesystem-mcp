@@ -22,7 +22,9 @@ extension FilesystemTools {
         do {
             try await volumes.unmount(at: mount.url, options: options)
         } catch {
-            throw FileErrors.map(error, path: mount.path)
+            let reason = FileErrors.map(error, path: mount.path)
+            guard case .macOSRefused = reason else { throw reason }
+            throw ToolError.unsupported("macOS did not let this server unmount '\(ToolStandard.echo(mount.path))'. Nothing was changed.")
         }
         guard volumes.volume(mountedAt: mount.path) == nil else {
             throw ToolError.storeFailure("the system accepted the unmount but the volume is still mounted")
