@@ -25,7 +25,7 @@ public struct FilesystemTools: ToolHandler {
         var count: Int?
     }
 
-    let folders: [ReachableFolder]
+    let folders: ChosenFolders
     let render: Render
     let timeout: Duration
     let scanClock: ScanClock
@@ -35,7 +35,7 @@ public struct FilesystemTools: ToolHandler {
     public static let defaultScanBudget = Duration.seconds(100)
 
     public init(
-        folders: [ReachableFolder] = Folders.reachable(),
+        folders: ChosenFolders = .shared,
         timeZone: TimeZone = .current,
         timeout: Duration = FilesystemTools.defaultTimeout,
         scanClock: ScanClock = .lasting(FilesystemTools.defaultScanBudget),
@@ -157,7 +157,7 @@ public struct FilesystemTools: ToolHandler {
             throw ToolError.badArgument(name: "path", reason: "it is empty")
         }
         let resolved = try PathResolver.canonicalise(trimmed, lastLink: lastLink)
-        try Folders.require(resolved.path, requested: trimmed, in: folders)
+        guard folders.contains(resolved.path) else { throw ToolError.outsideFolders(requested: trimmed) }
         return resolved
     }
 
@@ -198,8 +198,15 @@ public struct FilesystemTools: ToolHandler {
         }
     }
 
-    func refuseFixedFolder(_ item: ResolvedPath) throws {
-        guard !Folders.isOneOfThem(item.path, in: folders) else {
+    private func holdsChosenFolder(_ path: String) -> Bool {
+        folders.paths.contains { chosen in
+            guard let start = chosen.range(of: path, options: [.anchored, .caseInsensitive]) else { return false }
+            return start.upperBound == chosen.endIndex || chosen[start.upperBound] == "/"
+        }
+    }
+
+    func refuseChosenFolder(_ item: ResolvedPath) throws {
+        guard !holdsChosenFolder(item.path) else {
             throw ToolError.protectedFolder(path: item.path)
         }
         guard volumes.volume(mountedAt: item.path) == nil else {
@@ -255,16 +262,7 @@ public struct FilesystemTools: ToolHandler {
         let binaryPath = CommandLine.arguments.first.map { URL(fileURLWithPath: $0).standardizedFileURL.path } ?? "(unknown)"
         let text = Render.json([
             "binaryPath": .string(binaryPath),
-            "folders": .array(
-                folders.map { folder in
-                    [
-                        "name": .string(folder.name), "path": .string(folder.path),
-                        "access": "read and write",
-                        "privacyPermission": .string(
-                            folder.isProtectedByPrivacy
-                                ? "macOS asks once, on first use, under Privacy & Security → Files & Folders" : "none"),
-                    ]
-                }),
+            "folders": .string(folders.summary + " filesystem_choose_folder lets the person choose one."),
         ])
         return Reply(text: text, objects: [], count: nil)
     }

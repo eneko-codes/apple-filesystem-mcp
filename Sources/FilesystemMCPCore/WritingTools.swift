@@ -206,7 +206,7 @@ extension FilesystemTools {
 
     func moveItem(_ arguments: Arguments) throws -> Reply {
         let ends = try transferEnds(arguments)
-        try refuseFixedFolder(ends.from)
+        try refuseChosenFolder(ends.from)
         try requireName(arguments, of: ends.from)
         guard ends.to.name == ends.from.name else {
             throw ToolError.badArgument(
@@ -225,7 +225,7 @@ extension FilesystemTools {
     func renameItem(_ arguments: Arguments) throws -> Reply {
         let from = try resolve(arguments, "at", lastLink: .keep)
         try requireExisting(from)
-        try refuseFixedFolder(from)
+        try refuseChosenFolder(from)
         try requireName(arguments, of: from)
         let newName = try arguments.requiredRawString("new_name")
         guard !newName.isEmpty, !newName.contains("/"), !newName.unicodeScalars.contains("\u{0}"),
@@ -258,8 +258,8 @@ extension FilesystemTools {
         let replacement = try resolve(arguments, "withItemAt", lastLink: .keep)
         try requireExisting(original)
         try requireExisting(replacement)
-        try refuseFixedFolder(original)
-        try refuseFixedFolder(replacement)
+        try refuseChosenFolder(original)
+        try refuseChosenFolder(replacement)
         guard original.path != replacement.path else {
             throw ToolError.badArgument(name: "withItemAt", reason: "it is the item being replaced")
         }
@@ -315,7 +315,7 @@ extension FilesystemTools {
             consequence: "The item leaves where it is now; Finder's Put Back returns it.")
         let item = try resolve(arguments, "path", lastLink: .keep)
         try requireExisting(item)
-        try refuseFixedFolder(item)
+        try refuseChosenFolder(item)
         try requireName(arguments, of: item)
         var landed: NSURL?
         try FileErrors.attempt(item.path, writing: true) { try fileManager.trashItem(at: item.url, resultingItemURL: &landed) }
@@ -338,7 +338,7 @@ extension FilesystemTools {
             consequence: "It is deleted for good, with everything inside it and every old version, and does not go to the Trash.")
         let item = try resolve(arguments, "path", lastLink: .keep)
         try requireExisting(item)
-        try refuseFixedFolder(item)
+        try refuseChosenFolder(item)
         try requireName(arguments, of: item)
         try FileErrors.attempt(item.path, writing: true) { try fileManager.removeItem(at: item.url) }
         guard !presentAt(item.path) else {

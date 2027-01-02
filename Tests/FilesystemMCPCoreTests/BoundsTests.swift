@@ -141,12 +141,12 @@ struct BoundsTests {
         #expect(output.text.contains("Partial: the time limit was reached after 0 items."))
     }
 
-    @Test("A path outside the four folders is refused with an error that names them and is within the longest error")
+    @Test("A path outside the chosen folders is refused with an error that names them and is within the longest error")
     func outsideTheFolders() async throws {
         let space = try Workspace()
         let output = await space.tools.handle(ToolCall(name: ToolCatalog.readTextName, arguments: ["path": "/tmp/x"]))
-        #expect(output.isError && output.text.contains("not inside the folders this server can reach"))
-        #expect(output.text.contains("~/Desktop, ~/Documents, ~/Code and ~/Downloads"))
+        #expect(output.isError && output.text.contains("outside the folders the person chose"))
+        #expect(output.text.contains(space.folders.paths.joined(separator: ", ")))
         #expect(output.text.utf16.count <= ToolStandard.longestError)
     }
 

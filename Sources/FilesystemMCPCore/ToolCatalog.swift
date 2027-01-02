@@ -102,6 +102,7 @@ public enum ToolCatalog {
 
     public static func all() -> [Tool] {
         [
+            ChosenFolders.tool(prefix: "filesystem"),
             status, contentsOfDirectory, enumerate, getResourceValues, setResourceValues,
             getAttributes, setAttributes, readText, grep, write, edit, createDirectory, copyItem,
             moveItem, renameItem, replaceItem, trashItem, removeItem, createSymbolicLink, linkItem,
@@ -218,8 +219,8 @@ public enum ToolCatalog {
     private static func path(_ what: String) -> Value { string(what) }
 
     static let status = tool(
-        statusName, "Folders this server reaches", on: "status", effect: .read,
-        does: "Shows the folders this server reaches and the path of its program file.",
+        statusName, "Folders the person chose", on: "status", effect: .read,
+        does: "Shows the folders the person chose for this server, and the path of its program file.",
         [:], readOnly)
 
     static let contentsOfDirectory = tool(
